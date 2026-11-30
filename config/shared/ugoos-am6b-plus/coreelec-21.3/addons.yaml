@@ -425,9 +425,9 @@ addons:
     channel: jurialmunkey-omega
     notes: ~
   - id: resource.images.arctic.splash
-    version: "1.1.3"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.splash/resource.images.arctic.splash-1.1.3.zip
-    sha256: "b2d65a508b59047162f2e169dd95c7331749c9fe11393446a475e038763d8546"
+    version: "1.1.4"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.splash/resource.images.arctic.splash-1.1.4.zip
+    sha256: "bcdea66e006b1247e0ba8d73147782e02d27725b016a490d845c29cd6431e12c"
     role: dependency
     channel: jurialmunkey-repo
     notes: ~
