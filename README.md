@@ -14,6 +14,7 @@ integrations.
 - [Network onboarding guide](docs/network/pfsense-plus-26.07-onboarding.md)
 - [Kodi Lifecycle guide](docs/home-assistant/ugoos-kodi-lifecycle.md)
 - [Remote guide](docs/home-assistant/remote.md)
+- [Wallboard in Home Assistant](docs/home-assistant/wallboard.md)
 - [Theater overview](rooms/theater/README.md)
 
 ## Room index

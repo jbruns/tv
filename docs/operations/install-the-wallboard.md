@@ -7,7 +7,9 @@ Wallboard. Following this from a wiped disk brings everything back.
 
 ## Before you start
 
-- `.env` holds `WALLBOARD_DASHBOARD_URL`.
+- `.env` holds `WALLBOARD_DASHBOARD_URL`, and the agent's MQTT login:
+  `WALLBOARD_MQTT_SERVER`, `WALLBOARD_MQTT_PORT`, `WALLBOARD_MQTT_USER` and
+  `WALLBOARD_MQTT_PASSWORD`.
 - `~/.ssh/coreelec_admin_ed25519` is the administrator identity.
 - The router reserves the Wallboard's address for its wired MAC and resolves
   `wallboard-kitchen`.
@@ -33,7 +35,7 @@ Wallboard. Following this from a wiped disk brings everything back.
 4. `uv run riar apply --room kitchen`. It delivers the dashboard address
    and the Wallboard's other Named Values.
 5. `ssh root@wallboard-kitchen systemctl restart greetd`, so the browser
-   opens the address it was just given.
+   opens the address it was just given and the agent logs in to the broker.
 
 ## At the Wallboard, once
 

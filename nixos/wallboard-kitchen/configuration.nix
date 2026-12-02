@@ -1,5 +1,5 @@
-# The kitchen's Wallboard (ADR 0027). This slice boots into a full-screen
-# browser showing the dashboard, and nothing else.
+# The kitchen's Wallboard (ADR 0027): a full-screen browser showing the
+# dashboard, and an agent Home Assistant controls it through (ADR 0028).
 { config, lib, pkgs, ... }:
 
 let
@@ -8,13 +8,88 @@ let
   administrator = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+sLwJ95ZzaCFQi9TTiQmUTkoHy9gHa+/wl3BRfUL6+ coreelec-admin@jbmbp";
 
   browser = pkgs.writeShellScript "wallboard-browser" (builtins.readFile ./browser.sh);
+  sway = config.programs.sway.package;
 
+  screen = pkgs.writeShellApplication {
+    name = "wallboard-screen";
+    runtimeInputs = [ sway pkgs.jq ];
+    text = builtins.readFile ./screen.sh;
+  };
+  touchWatcher = pkgs.writeShellApplication {
+    name = "wallboard-touch";
+    runtimeInputs = [ sway screen pkgs.libinput pkgs.coreutils ];
+    text = builtins.readFile ./touch.sh;
+  };
+  fallback = pkgs.writeShellApplication {
+    name = "wallboard-fallback";
+    runtimeInputs = [ screen pkgs.iproute2 pkgs.procps pkgs.coreutils ];
+    text = builtins.readFile ./fallback.sh;
+  };
+
+  agent = pkgs.callPackage ./lnxlink.nix { };
+  # LNXlink names a module after its file, and Home Assistant's topics after
+  # the module, so the file keeps its own name in a directory of its own.
+  agentModule = pkgs.writeTextDir "wallboard.py" (builtins.readFile ./wallboard.py);
+  # Every key LNXlink's own template has, so it finds nothing to add and
+  # never tries to write this file back. The login comes from the
+  # environment: LNXLINK_MQTT_* in the document Riar delivers.
+  agentConfig = pkgs.writeText "lnxlink.yaml" (builtins.toJSON {
+    mqtt = {
+      transport = "mqtt";
+      prefix = "lnxlink";
+      clientId = "wallboard-kitchen";
+      server = "";
+      port = 1883;
+      auth = {
+        user = "";
+        pass = "";
+        tls = false;
+        tls_allow_insecure = false;
+        keyfile = "";
+        certfile = "";
+        ca_certs = "";
+      };
+      discovery = { enabled = true; prefix = "homeassistant"; };
+      lwt = { enabled = true; qos = 1; };
+      clear_on_off = true;
+      homeassistant = {
+        url = "";
+        token = "";
+        timeout = 20;
+        verify_ssl = true;
+        subscribe_commands = true;
+      };
+    };
+    update_interval = 5;
+    update_on_change = false;
+    modules = [ "brightness" ];
+    custom_modules = [ "${agentModule}/wallboard.py" ];
+    exclude = [ ];
+    settings.brightness.autodiscovery = false;
+  });
+
+  # Sway hands its socket to the user's systemd and starts the session's
+  # units, restarting any a previous session left behind.
   swayConfig = pkgs.writeText "wallboard-sway-config" ''
     output * bg #000000 solid_color
     default_border none
     seat * hide_cursor 3000
+    exec sh -c 'systemctl --user import-environment SWAYSOCK WAYLAND_DISPLAY && systemctl --user restart wallboard-session.target'
     exec ${browser}
   '';
+
+  # A unit of the session: started with it, stopped with it, and brought
+  # back if it exits, because nobody in the kitchen can.
+  sessionUnit = description: execStart: {
+    inherit description;
+    wantedBy = [ "wallboard-session.target" ];
+    partOf = [ "wallboard-session.target" ];
+    serviceConfig = {
+      ExecStart = execStart;
+      Restart = "always";
+      RestartSec = 10;
+    };
+  };
 in
 {
   imports = [
@@ -41,7 +116,9 @@ in
   users.users.wallboard = {
     isNormalUser = true;
     uid = 1000;
-    extraGroups = [ "video" "input" ];
+    # input: the touch watcher reads the overlay. i2c: the agent sets the
+    # panel's brightness over DDC/CI.
+    extraGroups = [ "video" "input" "i2c" ];
     openssh.authorizedKeys.keys = [ administrator ];
   };
   systemd.tmpfiles.rules = [ "d /var/lib/wallboard 0750 wallboard users -" ];
@@ -72,6 +149,17 @@ in
   # config, and through it the browser launcher, so a rebuild that changes
   # either restarts the session and nothing else does.
   systemd.services.greetd.restartIfChanged = lib.mkForce true;
+  # The dashboard is the first thing the browser loads. Opened before the
+  # network is up, Home Assistant's page waits a minute before trying again.
+  systemd.services.greetd.wants = [ "network-online.target" ];
+  systemd.services.greetd.after = [ "network-online.target" ];
+  # The session's units are the session's too.
+  systemd.services.greetd.restartTriggers = map (name: config.systemd.user.units.${name}.unit) [
+    "wallboard-session.target"
+    "wallboard-agent.service"
+    "wallboard-touch.service"
+    "wallboard-fallback.service"
+  ];
   services.greetd = {
     enable = true;
     settings.default_session = {
@@ -79,6 +167,34 @@ in
       user = "wallboard";
     };
   };
+
+  hardware.i2c.enable = true;
+
+  systemd.user.targets.wallboard-session = {
+    description = "The Wallboard's session";
+    bindsTo = [ "graphical-session.target" ];
+    wants = [ "graphical-session-pre.target" ];
+    after = [ "graphical-session-pre.target" ];
+  };
+  systemd.user.services.wallboard-agent =
+    lib.recursiveUpdate
+      (sessionUnit "The agent Home Assistant controls the Wallboard through"
+        "${agent}/bin/lnxlink --config ${agentConfig} --ignore-systemd --log-directory %S/wallboard-agent --registry-path %S/wallboard-agent/registry.json")
+      {
+        path = [ screen pkgs.procps ];
+        serviceConfig = {
+          # The MQTT login, and the dashboard's address.
+          EnvironmentFile = "/var/lib/wallboard/wallboard.env";
+          StateDirectory = "wallboard-agent";
+        };
+      };
+  systemd.user.services.wallboard-touch =
+    sessionUnit "A touch wakes the Wallboard's screen" "${touchWatcher}/bin/wallboard-touch";
+  systemd.user.services.wallboard-fallback =
+    lib.recursiveUpdate
+      (sessionUnit "The Wallboard's rule while the agent is disconnected" "${fallback}/bin/wallboard-fallback")
+      # For the broker's port. It works without the document, on the default.
+      { serviceConfig.EnvironmentFile = "-/var/lib/wallboard/wallboard.env"; };
 
   programs.firefox = {
     enable = true;
