@@ -1,14 +1,22 @@
-# CoreELEC Device Configuration
+# Kodi Device Configuration
 
-This context describes the desired configuration of the repository's CoreELEC/Kodi device fleet and the process of reconciling devices with that configuration.
+This context describes the desired configuration of the repository's Kodi Devices and the process of reconciling Devices with that configuration.
 
 ## Language
 
 A term is Riar's unless a `_Realised by_` line names another engine.
 
 **Device**:
-A CoreELEC/Kodi installation managed by this repository.
+A Kodi installation managed by this repository, and the machine it runs on.
 _Avoid_: Target, host, node
+
+**Wallboard**:
+The kitchen's Device: a touchscreen on the wall that shows the family's dashboard and other pages, and is a television on request. Its Display is its own screen.
+_Avoid_: Kiosk, tablet, panel
+
+**Showing**:
+Which of the two the Wallboard has in front: Browser or TV. It is a mode, not a power state, so the screen may be on or off in either.
+_Avoid_: Mode, input, Kodi state
 
 **Manageable Device**:
 A Device that has completed unavoidable local bootstrap and is network-reachable over SSH.
@@ -168,7 +176,7 @@ The screen in a Device's room that the Device's video reaches.
 _Avoid_: TV, Sony, screen
 
 **Kodi Lifecycle**:
-Starting and stopping Kodi on a running Device so that Kodi runs while its Display is on and is stopped once the Display has been off for a while. It is a runtime behaviour, not Desired State, and Riar plays no part in it.
+Starting and stopping Kodi on a running Device so that Kodi runs while its Display is on and is stopped once the Display has been off for a while. It is a runtime behaviour, not Desired State, and Riar plays no part in it. It does not apply to the Wallboard, where Kodi runs while Showing is TV.
 _Avoid_: Desired Kodi state, reconciliation, power management
 _Realised by_: Home Assistant.
 
@@ -177,11 +185,11 @@ An operator's standing instruction that Kodi keep running on a Device whatever i
 _Avoid_: Override, keep-alive, maintenance mode
 
 **Viewing**:
-The condition in which a Device's Display is on and selected to that Device's input. A Display that is on but showing another input or its own apps is not Viewing.
+The condition in which a Device's Display is on and selected to that Device's input. A Display that is on but showing another input or its own apps is not Viewing. On the Wallboard, Viewing is Showing being TV.
 _Avoid_: Display on, watching, active
 
 **Idle Power-Off**:
-Turning a Display off after its Device has been idle for the room's idle timeout while Viewing.
+Turning a Display off after its Device has been idle for the room's idle timeout while Viewing. It does not apply to the Wallboard, which leaves TV instead.
 _Avoid_: Sleep timer, auto-off, standby
 
 **Remote**:
