@@ -78,8 +78,20 @@ apply() {
   local url
   url=$(named_value WALLBOARD_DASHBOARD_URL)
   copy_declaration "$HOST" /etc/nixos
-  printf '%s' "$url" | remote "$HOST" \
-    "install -d -m 0750 -o wallboard -g users /var/lib/wallboard && install -m 0600 -o wallboard -g users /dev/stdin /var/lib/wallboard/dashboard-url"
+  # The browser reads the address only as it starts, so a changed address
+  # restarts it; the session's loop brings it straight back.
+  # shellcheck disable=SC2016 # expanded on the Wallboard, not here
+  printf '%s' "$url" | remote "$HOST" '
+    set -e
+    held=/var/lib/wallboard/dashboard-url
+    install -d -m 0750 -o wallboard -g users /var/lib/wallboard
+    install -m 0600 -o wallboard -g users /dev/stdin "$held.new"
+    if cmp -s "$held.new" "$held"; then
+      rm "$held.new"
+    else
+      mv "$held.new" "$held"
+      pkill -u wallboard -f -- "firefox --kiosk" || true
+    fi'
   remote "$HOST" "nixos-rebuild switch --flake /etc/nixos#${HOST}"
 }
 
