@@ -1,6 +1,6 @@
 # The kitchen's Wallboard (ADR 0027). This slice boots into a full-screen
 # browser showing the dashboard, and nothing else.
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   # The administrator identity the Devices share (ADR 0016). This file states
@@ -65,8 +65,13 @@ in
   #
   # Ending the session ends everything it started. Otherwise a restarted
   # session leaves the old browser loop running, and each launch of it opens
-  # another window over the dashboard (seen on 2026-12-02).
+  # another window over the dashboard. logind reads this only as it starts.
   services.logind.settings.Login.KillUserProcesses = true;
+  # NixOS leaves a display manager running across a rebuild, to spare a
+  # desktop. Here the session is the appliance: its unit names the sway
+  # config, and through it the browser launcher, so a rebuild that changes
+  # either restarts the session and nothing else does.
+  systemd.services.greetd.restartIfChanged = lib.mkForce true;
   services.greetd = {
     enable = true;
     settings.default_session = {

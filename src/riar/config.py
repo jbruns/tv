@@ -435,13 +435,41 @@ class DesiredState:
     whole_documents: tuple[WholeDocument, ...] = ()
 
 
+class _Loader(yaml.SafeLoader):
+    """YAML as `safe_load` reads it, except that a key left blank is an error.
+
+    YAML reads a blank value as `~`, and here `~` says the platform has no
+    such thing (see the Profile reference). A value deleted with its key left
+    behind is a slip, and must not read as a deliberate none: a blank
+    `timezone_cache` would write the timezone with no unit to apply it.
+    """
+
+    def construct_mapping(
+        self, node: yaml.MappingNode, deep: bool = False
+    ) -> dict[Any, Any]:
+        for key, value in node.value:
+            if (
+                isinstance(value, yaml.ScalarNode)
+                and value.tag == "tag:yaml.org,2002:null"
+                and value.value == ""
+            ):
+                raise yaml.MarkedYAMLError(
+                    problem=(
+                        f"{key.value} has no value: state ~ to say there is "
+                        "none, or give it one"
+                    ),
+                    problem_mark=key.start_mark,
+                )
+        return super().construct_mapping(node, deep=deep)
+
+
 def _read(path: Path) -> dict[str, Any]:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         raise ConfigError(f"{path}: {error.strerror or error}") from error
     try:
-        document = yaml.safe_load(text)
+        document = yaml.load(text, Loader=_Loader)
     except yaml.YAMLError as error:
         raise ConfigError(f"{path}: {error}") from error
     if not isinstance(document, dict):
@@ -1015,18 +1043,6 @@ def _addresses(source: Path, raw: Any) -> Addresses:
         if address is not None and key == "addons":
             address = address.rstrip("/")
         held[key] = address
-    # Kodi's add-ons are three addresses that mean one thing: where they live,
-    # which database enables them, and which ones Kodi ships. A Profile with
-    # some of the three would install add-ons it cannot enable, or report
-    # Kodi's own scrapers as strays.
-    kodi = [held[key] for key in ("addons", "addon_database", "addon_manifest")]
-    if any(address is None for address in kodi) and any(
-        address is not None for address in kodi
-    ):
-        raise ConfigError(
-            f"{source}: addons, addon_database and addon_manifest are stated "
-            "together or all as ~"
-        )
     return Addresses(**held)
 
 
@@ -1558,10 +1574,14 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
     addresses = _addresses(profile_file, profile["addresses"])
     document = profile_file.with_name(ADDONS)
     addons = _addons(document)
-    if addons and addresses.addons is None:
-        raise ConfigError(
-            f"{document}: pins add-ons, and the Profile states the addons address as ~"
-        )
+    # An add-on is installed where `addons` says and enabled in the database
+    # `addon_database` names, so a Lock that pins one needs both.
+    for key in ("addons", "addon_database"):
+        if addons and getattr(addresses, key) is None:
+            raise ConfigError(
+                f"{document}: pins add-ons, and the Profile states the {key} "
+                "address as ~"
+            )
     room_documents = _documents(
         room_file, named, constants, "settings_documents", overlay["settings_documents"]
     )
@@ -1583,15 +1603,6 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
         if profile["authorized_keys"] is None
         else _authorized_keys(profile_file, named, identity, profile["authorized_keys"])
     )
-    # Hardening `sshd` restarts it, and the Run checks a key can still log in
-    # by reading the document it declared. Without one, nothing could tell a
-    # Device the Run just locked out from one that is fine.
-    if addresses.sshd_conf is not None and authorized is None:
-        raise ConfigError(
-            f"{profile_file}: a Profile that states the sshd_conf address must "
-            "declare authorized_keys"
-        )
-
     playlists_file, playlists = _block(profile_file, PLAYLISTS, "smart_playlists")
     if playlists is None:
         parsed: tuple[SmartPlaylist, ...] = ()

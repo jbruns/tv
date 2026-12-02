@@ -484,7 +484,10 @@ def addon_lock(
     )
     if patches:
         record += "    patches:\n" + "".join(f"      - {name}\n" for name in patches)
-    if patched_files is not None:
+    if patched_files == {}:
+        # Stated empty, which a blank value would not be.
+        record += "    patched_files: {}\n"
+    elif patched_files is not None:
         record += "    patched_files:\n" + "".join(
             f"      {path}: ~\n" if held is None else f'      {path}: "{held}"\n'
             for path, held in patched_files.items()

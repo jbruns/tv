@@ -481,7 +481,11 @@ NO_ROW = ""
 
 
 def _addon_database(addresses: Addresses) -> str:
-    """Kodi's add-on database, which a Profile pinning add-ons always states."""
+    """Kodi's add-on database, which the loader requires of a Lock that pins.
+
+    The check is the loader's, before Device contact. This only tells the
+    type checker so.
+    """
 
     if addresses.addon_database is None:
         raise ConfigError("the Profile pins add-ons and states no addon_database")
@@ -632,22 +636,23 @@ def _plan(device: Device, desired: DesiredState) -> list[Change]:
     # Who may log in is planned first, so a Run that also hardens the daemon
     # has put the keys in place before the daemon is restarted.
     keys = desired.authorized_keys
-    rendered = None if keys is None else authorized_keys.render(keys)
-    observed = None if keys is None else device.read(keys.document)
-    if keys is not None and rendered is not None and observed != rendered:
-        changes.append(
-            DocumentChange(
-                address=keys.document,
-                action="create" if observed is None else "update",
-                observed=observed,
-                desired=rendered,
-                mode=keys.mode,
-                summary=(
-                    f"observed entries: {_entries(observed)}",
-                    f"desired entries: {_entries(rendered)}",
-                ),
+    if keys is not None:
+        rendered = authorized_keys.render(keys)
+        observed = device.read(keys.document)
+        if observed != rendered:
+            changes.append(
+                DocumentChange(
+                    address=keys.document,
+                    action="create" if observed is None else "update",
+                    observed=observed,
+                    desired=rendered,
+                    mode=keys.mode,
+                    summary=(
+                        f"observed entries: {_entries(observed)}",
+                        f"desired entries: {_entries(rendered)}",
+                    ),
+                )
             )
-        )
 
     # An add-on is planned before the documents that configure it, and
     # applied in that order too: a setting for an add-on that is not there
@@ -820,16 +825,17 @@ def _verify_timezone(
 
 
 def _restart_transport(
-    device: Device, unit: str, document: str, conf: str, out: TextIO
+    device: Device, unit: str, document: str | None, conf: str | None, out: TextIO
 ) -> None:
     """Restarts the daemon carrying this connection, and comes back.
 
     The restart drops the connection that issues it, so its exit status says
     nothing and is not read. What the Run reads is the connection after it:
     the daemon answering again, under the option it was restarted for, is the
-    whole verification. `authorized_keys` is checked with it because an empty
-    one is the other way a Device becomes unreachable, and after this restart
-    there is no password left to fall back on.
+    whole verification. `authorized_keys` is checked with it, when the Profile
+    declares it, because an empty one is the other way a Device becomes
+    unreachable, and after this restart there is no password left to fall
+    back on.
 
     A failure here is fatal and has no revert: a revert would have to travel
     over the connection that just died. A Device that cannot be reached after
@@ -845,6 +851,9 @@ def _restart_transport(
             time.sleep(RECONNECT_DELAY)
         if not device.service_is_active(unit):
             continue
+        if document is None:
+            print(f"{unit} is active", file=out)
+            return
         if device.read(document):
             print(f"{unit} is active and {document} is not empty", file=out)
             return
@@ -992,13 +1001,14 @@ def _apply(
                 if isinstance(change, SettingChange) and change.restart is not None
             }
         ):
-            # The loader refuses an sshd_conf address without authorized_keys,
-            # and a restart is planned only for the document at that address.
             keys = desired.authorized_keys
-            conf = desired.addresses.sshd_conf
-            if keys is None or conf is None:
-                raise ConfigError("restarting sshd needs authorized_keys and sshd_conf")
-            _restart_transport(device, unit, keys.document, conf, out)
+            _restart_transport(
+                device,
+                unit,
+                None if keys is None else keys.document,
+                desired.addresses.sshd_conf,
+                out,
+            )
         if TZ_DATA_SERVICE in units:
             _verify_timezone(device, desired.addresses, changes, out)
         for compiled, stale in armed:

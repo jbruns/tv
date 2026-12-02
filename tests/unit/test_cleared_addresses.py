@@ -140,7 +140,7 @@ def test_a_truncated_value_line_is_still_rejected(
     )
 
     assert reconcile("plan", "--room", "theater") == 1
-    assert "expected a value" in capsys.readouterr().err
+    assert "value has no value" in capsys.readouterr().err
 
 
 def test_unset_false_is_rejected(

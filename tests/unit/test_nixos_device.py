@@ -227,54 +227,57 @@ def test_authorized_keys_left_out_is_still_an_error(
     assert "missing key in the Profile: authorized_keys" in capsys.readouterr().err
 
 
-def test_some_of_the_kodi_add_on_addresses_is_an_error(
+def test_some_of_the_add_on_addresses_load_with_no_add_ons_pinned(
     wallboard: FakeDevice,
     reconcile: Callable[..., int],
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """An add-on Riar can install but not enable is worse than none."""
+    """Without Kodi's manifest there is no stray check, and nothing else needs it."""
 
     write_nixos_profile(
         wallboard,
         addresses=ADDRESSES.replace("  addons: ~\n", f"  addons: {wallboard.addons}\n"),
     )
 
-    assert reconcile("plan", "--room", "kitchen") == 1
-
-    assert "stated together or all as ~" in capsys.readouterr().err
+    assert reconcile("plan", "--room", "kitchen") == 0
 
 
-def test_a_lock_that_pins_add_ons_needs_the_add_on_addresses(
+PINNED = (
+    "channels: {}\n"
+    "addons:\n"
+    "  - id: script.module.six\n"
+    '    version: "1.16.0+matrix.1"\n'
+    "    url: https://mirrors.kodi.tv/six.zip\n"
+    f'    sha256: "{"0" * 64}"\n'
+    "    role: dependency\n"
+    "    channel: ~\n"
+    "    notes: ~\n"
+)
+
+
+@pytest.mark.parametrize("missing", ["addons", "addon_database"])
+def test_a_lock_that_pins_add_ons_needs_where_they_go_and_what_enables_them(
     wallboard: FakeDevice,
     reconcile: Callable[..., int],
     capsys: pytest.CaptureFixture[str],
+    missing: str,
 ) -> None:
-    write_nixos_profile(
-        wallboard,
-        addons=(
-            "channels: {}\n"
-            "addons:\n"
-            "  - id: script.module.six\n"
-            '    version: "1.16.0+matrix.1"\n'
-            "    url: https://mirrors.kodi.tv/six.zip\n"
-            f'    sha256: "{"0" * 64}"\n'
-            "    role: dependency\n"
-            "    channel: ~\n"
-            "    notes: ~\n"
-        ),
-    )
+    stated = {"addons": wallboard.addons, "addon_database": wallboard.addon_database}
+    del stated[missing]
+    addresses = ADDRESSES
+    for key, path in stated.items():
+        addresses = addresses.replace(f"  {key}: ~\n", f"  {key}: {path}\n")
+    write_nixos_profile(wallboard, addresses=addresses, addons=PINNED)
 
     assert reconcile("plan", "--room", "kitchen") == 1
 
-    assert "states the addons address as ~" in capsys.readouterr().err
+    assert f"states the {missing} address as ~" in capsys.readouterr().err
 
 
-def test_hardening_sshd_needs_declared_keys(
+def test_sshd_conf_without_declared_keys_loads(
     wallboard: FakeDevice,
     reconcile: Callable[..., int],
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """After `sshd` restarts, the Run checks a key can still log in."""
+    """Nothing restarts `sshd` unless a document at that address changes."""
 
     write_nixos_profile(
         wallboard,
@@ -283,9 +286,7 @@ def test_hardening_sshd_needs_declared_keys(
         ),
     )
 
-    assert reconcile("plan", "--room", "kitchen") == 1
-
-    assert "must declare authorized_keys" in capsys.readouterr().err
+    assert reconcile("plan", "--room", "kitchen") == 0
 
 
 def test_first_contact_is_refused_where_the_operating_system_states_the_keys(
@@ -338,3 +339,47 @@ def test_the_coreelec_profile_still_holds_its_administrator_key(
     assert reconcile("apply", "--room", "theater") == 0
 
     assert ADMINISTRATOR_ENTRY in device.authorized_keys.read_text(encoding="utf-8")
+
+
+def test_a_key_left_blank_is_an_error_naming_it(
+    wallboard: FakeDevice,
+    reconcile: Callable[..., int],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """YAML reads a blank value as `~`. Here only `~` says none.
+
+    A value deleted with its key left behind is a slip, and reading it as
+    "this platform has none" would quietly drop the Guard it held.
+    """
+
+    write_nixos_profile(
+        wallboard, platform=PLATFORM.replace("  sound_card: ~\n", "  sound_card:\n")
+    )
+
+    assert reconcile("plan", "--room", "kitchen") == 1
+
+    err = capsys.readouterr().err
+    assert "sound_card" in err
+    assert "state ~" in err
+
+
+def test_a_blank_timezone_cache_on_the_theater_is_an_error(
+    device: FakeDevice,
+    reconcile: Callable[..., int],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Read as none, the timezone would be written with no unit to apply it.
+
+    The document would converge and Verification pass while the Device kept
+    yesterday's zone, the failure ADR 0013 exists to prevent.
+    """
+
+    device.write_profile(
+        device.profile_body().replace(
+            "timezone_cache: /storage/.cache/timezone", "timezone_cache:"
+        )
+    )
+
+    assert reconcile("plan", "--room", "theater") == 1
+
+    assert "timezone_cache" in capsys.readouterr().err

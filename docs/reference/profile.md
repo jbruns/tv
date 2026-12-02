@@ -99,12 +99,13 @@ to say so, and Riar then asks and writes nothing there:
 - `smart_playlists`.
 
 Leaving a key out is still an error. A Guard nobody needs and a Guard somebody
-forgot must not read the same. Two combinations are refused as well:
+forgot must not read the same. So is leaving a value blank: YAML would read
+`sound_card:` as `~`, and a value deleted by mistake must not read as a
+deliberate none. This holds in every configuration file.
 
-- `addons`, `addon_database` and `addon_manifest` are stated together or all
-  as `~`, and an Artifact Lock that pins add-ons needs them;
-- a Profile stating `sshd_conf` must declare `authorized_keys`, because the
-  Run checks a key can still log in after `sshd` restarts.
+An Artifact Lock that pins add-ons needs the `addons` and `addon_database`
+addresses, since an add-on is installed at one and enabled in the other.
+Without `addon_manifest`, a Run does not look for undeclared add-ons.
 
 The Wallboard's Profile states all of these as `~`, and First Contact is
 refused for it.
