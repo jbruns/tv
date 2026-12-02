@@ -62,6 +62,11 @@ in
   };
   # greetd starts the session as the Wallboard's user at boot, and again if
   # it ever exits.
+  #
+  # Ending the session ends everything it started. Otherwise a restarted
+  # session leaves the old browser loop running, and each launch of it opens
+  # another window over the dashboard (seen on 2026-12-02).
+  services.logind.settings.Login.KillUserProcesses = true;
   services.greetd = {
     enable = true;
     settings.default_session = {
