@@ -30,8 +30,10 @@ Wallboard. Following this from a wiped disk brings everything back.
    `ssh -i ~/.ssh/coreelec_admin_ed25519 root@<address> reboot`.
 3. If this is a reinstall, remove the old host key:
    `ssh-keygen -R wallboard-kitchen`.
-4. `scripts/wallboard.sh apply`. It delivers the dashboard address and
-   rebuilds.
+4. `uv run riar apply --room kitchen`. It delivers the dashboard address
+   and the Wallboard's other Named Values.
+5. `ssh root@wallboard-kitchen systemctl restart greetd`, so the browser
+   opens the address it was just given.
 
 ## At the Wallboard, once
 
@@ -39,15 +41,19 @@ Wallboard. Following this from a wiped disk brings everything back.
    account, and tick "Keep me logged in".
 2. Check the screen shows the dashboard after a power cycle with no keyboard
    attached.
-3. Check lockout recovery: reboot with the keyboard attached, pick the
-   previous generation in the boot menu, and confirm it boots.
+
+A fresh install has one generation, so lockout recovery can be checked only
+after the first change: reboot with the keyboard attached, pick the previous
+generation in the boot menu, and confirm it boots.
 
 ## Changes after the install
 
 - `scripts/wallboard.sh apply` copies `nixos/` and rebuilds on the Wallboard.
   A rebuild that goes wrong is undone by booting the previous generation.
-- `scripts/wallboard.sh lock` moves the pins to the newest commits on their
-  branches. Commit the new `nixos/flake.lock`, then apply.
+  A rebuild that changes the session (sway or the browser launcher) restarts
+  it; any other rebuild leaves it alone.
+- `uv run riar apply --room kitchen` converges what the Wallboard's Profile
+  declares, as it does for the theater.
 
 ## Hardware notes
 

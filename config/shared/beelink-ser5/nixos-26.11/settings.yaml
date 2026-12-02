@@ -1,0 +1,13 @@
+# The Settings Documents this Profile owns addresses in.
+settings_documents:
+  # Named Values the Wallboard's own services read. The browser opens the
+  # dashboard's address as it starts. No service holds the document while it
+  # runs, so writing it takes no Effect, and a changed address shows when the
+  # session next starts: a reboot, or `systemctl restart greetd`. The address
+  # changes about never; changing the page live is the Browser address
+  # control's job (#189, ADR 0028).
+  - document: /var/lib/wallboard/wallboard.env
+    dialect: shell_vars
+    settings:
+      - setting: WALLBOARD_DASHBOARD_URL
+        from_env: WALLBOARD_DASHBOARD_URL

@@ -13,7 +13,7 @@ failures.
 
 ## Layout
 
-The shared Profile lives under:
+There are two Profiles. The theater's lives under:
 
 ```text
 config/shared/ugoos-am6b-plus/coreelec-21.3/
@@ -27,8 +27,13 @@ config/shared/ugoos-am6b-plus/coreelec-21.3/
 `-- patches/
 ```
 
-The Room Overlay lives under `config/rooms/<room>/room.yaml`; the current room
-is `config/rooms/theater/room.yaml`.
+The kitchen's Wallboard has its own, `config/shared/beelink-ser5/nixos-26.11/`,
+with the same six files. NixOS owns that machine and Riar owns only Kodi's
+userdata ([ADR 0027](../adr/0027-the-wallboard-is-a-device-split-between-nixos-and-riar.md)),
+so it states much of the schema as `~`; see [Stating none](#stating-none).
+
+A Room Overlay lives under `config/rooms/<room>/room.yaml`: the theater's and
+the kitchen's.
 
 The directory name records the hardware model and Kodi/CoreELEC version chosen by ADR 0019.
 It is a human-facing name. The Profile still declares and Guards the platform
@@ -81,6 +86,30 @@ Paths that name Device documents are absolute. Sources and Artifact Patches are
 relative to the Profile directory and must stay inside it, so the Profile can
 be copied as a unit.
 
+### Stating none
+
+Every key is stated, even where a platform has no such thing. These take `~`
+to say so, and Riar then asks and writes nothing there:
+
+- `platform`: `device`, `release_contains` and `sound_card`, which are
+  CoreELEC's;
+- each of the five `addresses`;
+- `authorized_keys`, when the operating system's own declaration states who
+  may log in;
+- `smart_playlists`.
+
+Leaving a key out is still an error. A Guard nobody needs and a Guard somebody
+forgot must not read the same. So is leaving a value blank: YAML would read
+`sound_card:` as `~`, and a value deleted by mistake must not read as a
+deliberate none. This holds in every configuration file.
+
+An Artifact Lock that pins add-ons needs the `addons` and `addon_database`
+addresses, since an add-on is installed at one and enabled in the other.
+Without `addon_manifest`, a Run does not look for undeclared add-ons.
+
+The Wallboard's Profile states all of these as `~`, and First Contact is
+refused for it.
+
 ## `profile.yaml`
 
 `profile.yaml` names the Profile, the platform Guard, Profile Constants,
@@ -103,6 +132,19 @@ platform:
 The sound-card Guard exists because the Profile's audio settings use ALSA
 strings containing `CARD=AMLAUGESOUND`. Kodi can fall back quietly if that card
 is wrong, so the Guard fails early instead.
+
+`id` and `version` are checked against `ID` and `VERSION_ID` in
+`/etc/os-release` on every platform. The other three are CoreELEC's, and a
+NixOS Profile states them as `~`:
+
+```yaml
+platform:
+  id: nixos
+  version: "26.11"
+  device: ~
+  release_contains: ~
+  sound_card: ~
+```
 
 ### Profile Constants
 
@@ -142,7 +184,7 @@ rather than in Riar.
 
 ### Transport and authorized keys
 
-The current transport is:
+The theater's transport is:
 
 ```yaml
 transport:
@@ -167,6 +209,10 @@ Each declared entry carries a forced command. The Home Assistant key may run
 only the Kodi Lifecycle gateway document declared in `documents.yaml`. First
 Contact is owned by Riar; see
 [ADR 0016](../adr/0016-the-reconciler-owns-first-contact.md).
+
+The Wallboard's Profile connects as `wallboard`, the user that owns its
+session, and states `authorized_keys: ~`: `nixos/wallboard-kitchen/` states
+the keys.
 
 ### Password window and `sshd` Effect
 

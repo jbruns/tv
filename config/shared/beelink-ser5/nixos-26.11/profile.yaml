@@ -1,0 +1,38 @@
+# Riar-owned Desired State for the kitchen's Wallboard: a Beelink SER5 running
+# NixOS 26.11.
+#
+# NixOS owns the machine and Riar owns Kodi's userdata (ADR 0027). Until Kodi
+# arrives, this Profile delivers the Named Values the machine's own services
+# read, and nothing else. Every key a Profile has is stated here; `~` says
+# this platform has no such thing, so Riar asks and writes nothing there.
+
+profile: beelink-ser5/nixos-26.11
+
+platform:
+  id: nixos
+  version: "26.11"
+  # CoreELEC's own identity file, release line and Amlogic sound card.
+  device: ~
+  release_contains: ~
+  sound_card: ~
+
+constants: {}
+
+# NixOS states the timezone and sshd itself. There are no Kodi add-ons yet.
+addresses:
+  timezone_cache: ~
+  sshd_conf: ~
+  addons: ~
+  addon_database: ~
+  addon_manifest: ~
+
+# Riar connects as the user that owns the session and, later, Kodi, so it
+# writes their files as their owner (ADR 0027). The identity is the one the
+# Devices share.
+transport:
+  user: wallboard
+  port: 22
+  identity: ~/.ssh/coreelec_admin_ed25519
+
+# nixos/wallboard-kitchen/configuration.nix states the complete set of keys.
+authorized_keys: ~

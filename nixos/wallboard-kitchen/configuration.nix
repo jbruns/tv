@@ -1,25 +1,13 @@
 # The kitchen's Wallboard (ADR 0027). This slice boots into a full-screen
 # browser showing the dashboard, and nothing else.
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   # The administrator identity the Devices share (ADR 0016). This file states
   # the complete set of keys: one not listed here cannot log in.
   administrator = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+sLwJ95ZzaCFQi9TTiQmUTkoHy9gHa+/wl3BRfUL6+ coreelec-admin@jbmbp";
 
-  # The dashboard's address is a Named Value, so no committed file holds it.
-  # `scripts/wallboard.sh apply` writes it here from `.env`.
-  dashboardAddress = "/var/lib/wallboard/dashboard-url";
-
-  # Firefox restarts if it exits, because nobody in the kitchen can bring
-  # it back otherwise.
-  browser = pkgs.writeShellScript "wallboard-browser" ''
-    while true; do
-      address=$(cat ${dashboardAddress} 2>/dev/null) || address=about:blank
-      firefox --kiosk "$address"
-      sleep 2
-    done
-  '';
+  browser = pkgs.writeShellScript "wallboard-browser" (builtins.readFile ./browser.sh);
 
   swayConfig = pkgs.writeText "wallboard-sway-config" ''
     output * bg #000000 solid_color
@@ -74,6 +62,16 @@ in
   };
   # greetd starts the session as the Wallboard's user at boot, and again if
   # it ever exits.
+  #
+  # Ending the session ends everything it started. Otherwise a restarted
+  # session leaves the old browser loop running, and each launch of it opens
+  # another window over the dashboard. logind reads this only as it starts.
+  services.logind.settings.Login.KillUserProcesses = true;
+  # NixOS leaves a display manager running across a rebuild, to spare a
+  # desktop. Here the session is the appliance: its unit names the sway
+  # config, and through it the browser launcher, so a rebuild that changes
+  # either restarts the session and nothing else does.
+  systemd.services.greetd.restartIfChanged = lib.mkForce true;
   services.greetd = {
     enable = true;
     settings.default_session = {

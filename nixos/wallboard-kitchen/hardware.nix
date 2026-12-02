@@ -12,7 +12,7 @@
   # nothing reads it, and Linux reads a HID device only once something opens
   # it. Windows always does. HID_QUIRK_ALWAYS_POLL (0x400) makes the kernel
   # read it from the moment it connects, so touch never depends on the
-  # session being up. Found on the installer on 2026-12-02.
+  # session being up.
   boot.kernelParams = [ "usbhid.quirks=0xaaec:0xc021:0x400" ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
