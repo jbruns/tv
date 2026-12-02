@@ -30,8 +30,10 @@ Wallboard. Following this from a wiped disk brings everything back.
    `ssh -i ~/.ssh/coreelec_admin_ed25519 root@<address> reboot`.
 3. If this is a reinstall, remove the old host key:
    `ssh-keygen -R wallboard-kitchen`.
-4. `scripts/wallboard.sh apply`. It delivers the dashboard address and
-   rebuilds.
+4. `uv run riar apply --room kitchen`. It delivers the dashboard address
+   and the Wallboard's other Named Values. The browser opens the address the
+   next time it starts; `ssh root@wallboard-kitchen systemctl restart greetd`
+   restarts it now.
 
 ## At the Wallboard, once
 
@@ -46,6 +48,10 @@ Wallboard. Following this from a wiped disk brings everything back.
 
 - `scripts/wallboard.sh apply` copies `nixos/` and rebuilds on the Wallboard.
   A rebuild that goes wrong is undone by booting the previous generation.
+  A change to the session (sway or the browser launcher) takes effect when the
+  session restarts: `ssh root@wallboard-kitchen systemctl restart greetd`.
+- `uv run riar apply --room kitchen` converges what the Wallboard's Profile
+  declares, as it does for the theater.
 - `scripts/wallboard.sh lock` moves the pins to the newest commits on their
   branches. Commit the new `nixos/flake.lock`, then apply.
 

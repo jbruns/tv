@@ -7,19 +7,7 @@ let
   # the complete set of keys: one not listed here cannot log in.
   administrator = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+sLwJ95ZzaCFQi9TTiQmUTkoHy9gHa+/wl3BRfUL6+ coreelec-admin@jbmbp";
 
-  # The dashboard's address is a Named Value, so no committed file holds it.
-  # `scripts/wallboard.sh apply` writes it here from `.env`.
-  dashboardAddress = "/var/lib/wallboard/dashboard-url";
-
-  # Firefox restarts if it exits, because nobody in the kitchen can bring
-  # it back otherwise.
-  browser = pkgs.writeShellScript "wallboard-browser" ''
-    while true; do
-      address=$(cat ${dashboardAddress} 2>/dev/null) || address=about:blank
-      firefox --kiosk "$address"
-      sleep 2
-    done
-  '';
+  browser = pkgs.writeShellScript "wallboard-browser" (builtins.readFile ./browser.sh);
 
   swayConfig = pkgs.writeText "wallboard-sway-config" ''
     output * bg #000000 solid_color

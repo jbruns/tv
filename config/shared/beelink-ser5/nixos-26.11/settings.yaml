@@ -1,0 +1,11 @@
+# The Settings Documents this Profile owns addresses in.
+settings_documents:
+  # Named Values the Wallboard's own services read. The browser opens the
+  # dashboard's address at start. No service holds the document while it
+  # runs, so writing it takes no Effect: a changed address shows the next
+  # time the browser starts.
+  - document: /var/lib/wallboard/wallboard.env
+    dialect: shell_vars
+    settings:
+      - setting: WALLBOARD_DASHBOARD_URL
+        from_env: WALLBOARD_DASHBOARD_URL

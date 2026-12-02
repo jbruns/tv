@@ -121,11 +121,15 @@ class Platform:
 
     id: str
     version: str
-    device: str
-    release_contains: str
+    # The three below are CoreELEC's. A Profile for a platform that has no
+    # such thing states it as `~`, and the Guard then asks nothing about it.
+    # Omitting the key is still an error: a Guard nobody asked for and a Guard
+    # somebody forgot must not read the same.
+    device: str | None
+    release_contains: str | None
     # The kernel's id for the board's sound card, which the Profile's ALSA
     # device strings embed as `CARD=`.
-    sound_card: str
+    sound_card: str | None
 
 
 @dataclass(frozen=True)
@@ -150,13 +154,17 @@ class Addresses:
     schema version is in the database's filename, so a Profile branched for a
     future Kodi changes one line rather than forking Riar
     (ADR 0018). No Device address lives in code.
+
+    An address is None where the Profile states the Device has no such thing:
+    on NixOS the operating system's own declaration owns the timezone and
+    `sshd`, and a Device with no Kodi yet has no add-ons (ADR 0027).
     """
 
-    timezone_cache: str
-    sshd_conf: str
-    addons: str
-    addon_database: str
-    addon_manifest: str
+    timezone_cache: str | None
+    sshd_conf: str | None
+    addons: str | None
+    addon_database: str | None
+    addon_manifest: str | None
 
 
 @dataclass(frozen=True)
@@ -416,7 +424,9 @@ class DesiredState:
     platform: Platform
     transport: Transport
     addresses: Addresses
-    authorized_keys: AuthorizedKeys
+    # None where the operating system's own declaration states who may log in
+    # (ADR 0027), so no Resource owns the document.
+    authorized_keys: AuthorizedKeys | None
     playlists: tuple[SmartPlaylist, ...]
     documents: tuple[SettingsDocument, ...]
     addons: tuple[AddonArtifact, ...] = ()
@@ -958,12 +968,18 @@ def _platform(source: Path, raw: Any) -> Platform:
     return Platform(
         id=_text(source, "platform id", mapping["id"]),
         version=_text(source, "platform version", mapping["version"]),
-        device=_text(source, "platform device", mapping["device"]),
-        release_contains=_text(
+        device=_stated(source, "platform device", mapping["device"]),
+        release_contains=_stated(
             source, "platform release_contains", mapping["release_contains"]
         ),
-        sound_card=_text(source, "platform sound_card", mapping["sound_card"]),
+        sound_card=_stated(source, "platform sound_card", mapping["sound_card"]),
     )
+
+
+def _stated(source: Path, where: str, value: Any) -> str | None:
+    """A value the Profile must state, and may state as `~`: none here."""
+
+    return None if value is None else _text(source, where, value)
 
 
 ADDRESS_KEYS = (
@@ -989,14 +1005,28 @@ def _addresses(source: Path, raw: Any) -> Addresses:
         _mapping(source, "addresses", raw),
         required=ADDRESS_KEYS,
     )
-    held = {}
+    held: dict[str, str | None] = {}
     for key in ADDRESS_KEYS:
-        address = _text(source, f"the {key} address", mapping[key])
-        if not address.startswith("/"):
+        address = _stated(source, f"the {key} address", mapping[key])
+        if address is not None and not address.startswith("/"):
             raise ConfigError(
                 f"{source}: the {key} address must be absolute: {address}"
             )
-        held[key] = address.rstrip("/") if key == "addons" else address
+        if address is not None and key == "addons":
+            address = address.rstrip("/")
+        held[key] = address
+    # Kodi's add-ons are three addresses that mean one thing: where they live,
+    # which database enables them, and which ones Kodi ships. A Profile with
+    # some of the three would install add-ons it cannot enable, or report
+    # Kodi's own scrapers as strays.
+    kodi = [held[key] for key in ("addons", "addon_database", "addon_manifest")]
+    if any(address is None for address in kodi) and any(
+        address is not None for address in kodi
+    ):
+        raise ConfigError(
+            f"{source}: addons, addon_database and addon_manifest are stated "
+            "together or all as ~"
+        )
     return Addresses(**held)
 
 
@@ -1463,6 +1493,35 @@ def lock(config_root: Path, room: str) -> tuple[Path, tuple[AddonArtifact, ...]]
     return document, _addons(document)
 
 
+def _smart_playlists(source: Path, raw: Any) -> tuple[SmartPlaylist, ...]:
+    """The Smart Playlists a Profile declares, which must be at least one.
+
+    A Profile with none states the block as `~`. An empty list is still a
+    mistake, because it is what a block whose entries were lost looks like.
+    """
+
+    playlists = _fields(
+        source,
+        "smart_playlists",
+        _mapping(source, "smart_playlists", raw),
+        required=("directory", "kodi_directory", "playlists"),
+    )
+    directory = _text(source, "playlist directory", playlists["directory"])
+    if not directory.startswith("/"):
+        raise ConfigError(
+            f"{source}: the playlist directory must be absolute: {directory}"
+        )
+    kodi_directory = _text(
+        source, "playlist kodi_directory", playlists["kodi_directory"]
+    )
+    declared = playlists["playlists"]
+    if not isinstance(declared, list) or not declared:
+        raise ConfigError(f"{source}: smart_playlists declares no playlists")
+    return tuple(
+        _playlist(source, directory, kodi_directory, entry) for entry in declared
+    )
+
+
 def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
     """Resolves the Room Overlay for `room` against the Profile it names.
 
@@ -1499,6 +1558,10 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
     addresses = _addresses(profile_file, profile["addresses"])
     document = profile_file.with_name(ADDONS)
     addons = _addons(document)
+    if addons and addresses.addons is None:
+        raise ConfigError(
+            f"{document}: pins add-ons, and the Profile states the addons address as ~"
+        )
     room_documents = _documents(
         room_file, named, constants, "settings_documents", overlay["settings_documents"]
     )
@@ -1515,31 +1578,25 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
     # Read before any Device contact, like every other declaration: the
     # administrator entry is derived from this identity, so a missing public
     # half is an error before a Run has written anything.
-    authorized = _authorized_keys(
-        profile_file, named, identity, profile["authorized_keys"]
+    authorized = (
+        None
+        if profile["authorized_keys"] is None
+        else _authorized_keys(profile_file, named, identity, profile["authorized_keys"])
     )
+    # Hardening `sshd` restarts it, and the Run checks a key can still log in
+    # by reading the document it declared. Without one, nothing could tell a
+    # Device the Run just locked out from one that is fine.
+    if addresses.sshd_conf is not None and authorized is None:
+        raise ConfigError(
+            f"{profile_file}: a Profile that states the sshd_conf address must "
+            "declare authorized_keys"
+        )
 
     playlists_file, playlists = _block(profile_file, PLAYLISTS, "smart_playlists")
-    playlists = _fields(
-        playlists_file,
-        "smart_playlists",
-        _mapping(playlists_file, "smart_playlists", playlists),
-        required=("directory", "kodi_directory", "playlists"),
-    )
-    directory = _text(playlists_file, "playlist directory", playlists["directory"])
-    if not directory.startswith("/"):
-        raise ConfigError(
-            f"{playlists_file}: the playlist directory must be absolute: {directory}"
-        )
-    kodi_directory = _text(
-        playlists_file, "playlist kodi_directory", playlists["kodi_directory"]
-    )
-    declared = playlists["playlists"]
-    if not isinstance(declared, list) or not declared:
-        raise ConfigError(f"{playlists_file}: smart_playlists declares no playlists")
-    parsed = tuple(
-        _playlist(playlists_file, directory, kodi_directory, raw) for raw in declared
-    )
+    if playlists is None:
+        parsed: tuple[SmartPlaylist, ...] = ()
+    else:
+        parsed = _smart_playlists(playlists_file, playlists)
     by_file = {Path(playlist.path).name: playlist for playlist in parsed}
 
     settings_file, settings = _block(profile_file, SETTINGS, "settings_documents")

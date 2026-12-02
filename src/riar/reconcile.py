@@ -288,6 +288,9 @@ def _guard_platform(device: Device, platform: Platform) -> None:
         ("VERSION_ID", platform.version),
         ("COREELEC_DEVICE", platform.device),
     ):
+        # A key the Profile states as `~` is one this platform does not have.
+        if expected is None:
+            continue
         observed = held.get(key)
         if observed != expected:
             raise DeviceError(
@@ -296,24 +299,37 @@ def _guard_platform(device: Device, platform: Platform) -> None:
                 f"Profile declares {expected}: refusing to reconcile it"
             )
 
+    if platform.release_contains is not None:
+        _guard_release(device, platform.release_contains)
+    if platform.sound_card is not None:
+        _guard_sound_card(device, platform.sound_card)
+
+
+def _guard_release(device: Device, release_contains: str) -> None:
+    """`/etc/release` names the build the Profile was written for."""
+
     release = device.read(RELEASE)
-    if release is None or platform.release_contains not in release:
+    if release is None or release_contains not in release:
         line = "nothing" if release is None else release.strip() or "an empty line"
         raise DeviceError(
             f"{RELEASE} on {device.hostname} holds {line} and the Profile "
-            f"declares it contains {platform.release_contains}: refusing to "
+            f"declares it contains {release_contains}: refusing to "
             "reconcile it"
         )
+
+
+def _guard_sound_card(device: Device, sound_card: str) -> None:
+    """The card the Profile's ALSA device strings name is on the Device."""
 
     # The Profile's ALSA device strings name this card. Kodi given a card the
     # Device does not have falls back to another output without complaint,
     # which presents as "no audio" rather than as a card name.
     cards = _sound_cards(device.read(SOUND_CARDS) or "")
-    if platform.sound_card not in cards:
+    if sound_card not in cards:
         listed = ", ".join(cards) if cards else "no sound card"
         raise DeviceError(
             f"{SOUND_CARDS} on {device.hostname} lists {listed} and the Profile "
-            f"declares {platform.sound_card}: refusing to reconcile it"
+            f"declares {sound_card}: refusing to reconcile it"
         )
 
 
@@ -464,6 +480,14 @@ ENABLE_ADDON = (
 NO_ROW = ""
 
 
+def _addon_database(addresses: Addresses) -> str:
+    """Kodi's add-on database, which a Profile pinning add-ons always states."""
+
+    if addresses.addon_database is None:
+        raise ConfigError("the Profile pins add-ons and states no addon_database")
+    return addresses.addon_database
+
+
 def _observe_addon(
     device: Device, addresses: Addresses, addon: AddonArtifact
 ) -> tuple[str | None, bool | None, tuple[str, ...]]:
@@ -500,7 +524,7 @@ def _observe_addon(
         divergent = _divergent_files(device, directory, addon)
 
     held = device.sqlite(
-        addresses.addon_database,
+        _addon_database(addresses),
         f"SELECT enabled FROM installed WHERE addonID='{addon.id}';",
     ).strip()
     if held == NO_ROW:
@@ -592,6 +616,9 @@ def _undeclared_addons(device: Device, desired: DesiredState) -> list[str]:
     """
 
     addresses = desired.addresses
+    # A Device with no add-on addresses has no Kodi add-ons to account for.
+    if addresses.addons is None or addresses.addon_manifest is None:
+        return []
     accounted = {addon.id for addon in desired.addons} | _shipped_with_kodi(
         device, addresses.addon_manifest
     )
@@ -605,9 +632,9 @@ def _plan(device: Device, desired: DesiredState) -> list[Change]:
     # Who may log in is planned first, so a Run that also hardens the daemon
     # has put the keys in place before the daemon is restarted.
     keys = desired.authorized_keys
-    rendered = authorized_keys.render(keys)
-    observed = device.read(keys.document)
-    if observed != rendered:
+    rendered = None if keys is None else authorized_keys.render(keys)
+    observed = None if keys is None else device.read(keys.document)
+    if keys is not None and rendered is not None and observed != rendered:
         changes.append(
             DocumentChange(
                 address=keys.document,
@@ -854,7 +881,7 @@ def _install(
         print(f"shipping {addon.id} {addon.version}", file=out)
         device.replace_directory(change.directory, tree)
     device.sqlite(
-        addresses.addon_database,
+        _addon_database(addresses),
         ENABLE_ADDON.format(
             id=addon.id,
             installed=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -965,13 +992,13 @@ def _apply(
                 if isinstance(change, SettingChange) and change.restart is not None
             }
         ):
-            _restart_transport(
-                device,
-                unit,
-                desired.authorized_keys.document,
-                desired.addresses.sshd_conf,
-                out,
-            )
+            # The loader refuses an sshd_conf address without authorized_keys,
+            # and a restart is planned only for the document at that address.
+            keys = desired.authorized_keys
+            conf = desired.addresses.sshd_conf
+            if keys is None or conf is None:
+                raise ConfigError("restarting sshd needs authorized_keys and sshd_conf")
+            _restart_transport(device, unit, keys.document, conf, out)
         if TZ_DATA_SERVICE in units:
             _verify_timezone(device, desired.addresses, changes, out)
         for compiled, stale in armed:
@@ -997,8 +1024,14 @@ def bootstrap(desired: DesiredState, *, out: TextIO) -> None:
     entry point is finished the moment the key works.
     """
 
-    device = Device(hostname=desired.hostname, transport=desired.transport)
     keys = desired.authorized_keys
+    if keys is None:
+        raise ConfigError(
+            f"profile {desired.profile} declares authorized_keys as ~: the "
+            "operating system states who may log in, so there is no First "
+            "Contact to make"
+        )
+    device = Device(hostname=desired.hostname, transport=desired.transport)
     administrator = keys.entries[0]
     print(
         f"first contact {desired.hostname} (room {desired.room}, "
@@ -1084,8 +1117,9 @@ def run(desired: DesiredState, *, apply: bool, out: TextIO) -> None:
 def _declared_documents(desired: DesiredState) -> set[str]:
     """Every document a Resource declares, with its patterns already resolved."""
 
+    keys = desired.authorized_keys
     return {
-        desired.authorized_keys.document,
+        *(() if keys is None else (keys.document,)),
         *(playlist.path for playlist in desired.playlists),
         *(node.document for node in desired.shortcut_nodes),
         *(whole.document for whole in desired.whole_documents),

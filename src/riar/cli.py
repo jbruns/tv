@@ -11,7 +11,7 @@ from typing import TextIO
 from . import artifact, config, lock, proposal, reconcile
 from .device import DeviceError
 
-DESCRIPTION = "Reconcile a CoreELEC Device with its declared Desired State."
+DESCRIPTION = "Reconcile a Kodi Device with its declared Desired State."
 
 
 def _parser() -> argparse.ArgumentParser:

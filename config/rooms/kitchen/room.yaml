@@ -1,0 +1,9 @@
+# Riar-owned Room Overlay for the kitchen's Wallboard.
+#
+# Riar dials this hostname and refuses a Device whose own hostname disagrees.
+
+room: kitchen
+hostname: wallboard-kitchen
+profile: beelink-ser5/nixos-26.11
+
+settings_documents: []
