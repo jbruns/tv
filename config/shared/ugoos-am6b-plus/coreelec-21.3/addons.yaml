@@ -72,9 +72,9 @@ addons:
       the one it installs, so no Release Channel watches it and a newer
       version is found by reading that listing.
   - id: repository.dontpanic
-    version: "0.2.10"
-    url: https://pm4k.eu/repository.dontpanic-0.2.10.zip
-    sha256: "03222f41fbed76bfb0283ef47ae347fc96addd1c7f930491a14290481e7b3c33"
+    version: "0.2.11"
+    url: https://raw.githubusercontent.com/pannal/dontpanickodi/master/omega/zips/repository.dontpanic/repository.dontpanic-0.2.11.zip
+    sha256: "0f1ebd3f78efd078f316275d12edfc86aabc175fac537b620cd3b863dda77bf1"
     role: repository
     channel: dontpanic-omega
     notes: ~
