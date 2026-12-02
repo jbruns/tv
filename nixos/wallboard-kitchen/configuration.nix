@@ -117,7 +117,7 @@ in
     isNormalUser = true;
     uid = 1000;
     # input: the touch watcher reads the overlay. i2c: the agent sets the
-    # panel's brightness over DDC/CI.
+    # screen's brightness over DDC/CI.
     extraGroups = [ "video" "input" "i2c" ];
     openssh.authorizedKeys.keys = [ administrator ];
   };

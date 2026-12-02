@@ -429,7 +429,7 @@ def test_the_shipped_profile_delivers_the_agents_login(
 
     assert reconcile("apply", "--room", "kitchen") == 0
 
-    # Read as systemd's EnvironmentFile= and a shell both read it.
+    # Each line read as one shell word, which undoes the renderer's quoting.
     delivered = dict(
         shlex.split(line)[0].split("=", 1)
         for line in held.read_text(encoding="utf-8").splitlines()

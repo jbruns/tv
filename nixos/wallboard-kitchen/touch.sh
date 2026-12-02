@@ -23,7 +23,7 @@ stdbuf -oL libinput debug-events | while read -r _ event _; do
       ;;
     TOUCH_UP)
       if [[ -n $waking ]]; then
-        swaymsg -q 'input type:touch events enabled'
+        wallboard-screen touch
         waking=
       fi
       ;;

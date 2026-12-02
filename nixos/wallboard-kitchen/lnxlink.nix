@@ -1,5 +1,5 @@
 # LNXlink, the agent Home Assistant controls the Wallboard through (ADR 0028).
-# nixpkgs has no package for it yet, so this one is pinned here by hash.
+# nixpkgs has no package for it, so this one is pinned here by hash.
 { python3Packages, fetchPypi }:
 
 python3Packages.buildPythonApplication rec {

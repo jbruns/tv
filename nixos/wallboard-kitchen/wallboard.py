@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/1000"))
+RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
 # The page Home Assistant asked for. Without it, the dashboard.
 ADDRESS = RUNTIME / "wallboard-address"
 # Touched by the watcher on every touch.
@@ -27,7 +27,6 @@ def _screen(command: str) -> str:
         ["wallboard-screen", command],
         capture_output=True,
         text=True,
-        timeout=5,
         check=False,
     )
     return completed.stdout.strip()
@@ -85,6 +84,4 @@ class Addon:
                 ADDRESS.write_text(data.strip(), encoding="utf-8")
             else:
                 ADDRESS.unlink(missing_ok=True)
-            subprocess.run(
-                ["pkill", "-f", "--", "firefox --kiosk"], check=False, timeout=5
-            )
+            subprocess.run(["pkill", "-f", "--", "firefox --kiosk"], check=False)
