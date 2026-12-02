@@ -9,6 +9,7 @@ must not read as a key nobody needs.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Callable
 from pathlib import Path
 
@@ -383,3 +384,64 @@ def test_a_blank_timezone_cache_on_the_theater_is_an_error(
     assert reconcile("plan", "--room", "theater") == 1
 
     assert "timezone_cache" in capsys.readouterr().err
+
+
+SHIPPED = Path(__file__).resolve().parents[2] / "config"
+
+# The agent's login, as `.env` holds it. The agent reads these names from the
+# environment its unit loads from the document (LNXlink's own variables).
+MQTT_LOGIN = {
+    "WALLBOARD_MQTT_SERVER": ("LNXLINK_MQTT_SERVER", "broker.home.example"),
+    "WALLBOARD_MQTT_PORT": ("LNXLINK_MQTT_PORT", "1883"),
+    "WALLBOARD_MQTT_USER": ("LNXLINK_MQTT_USER", "wallboard-kitchen"),
+    "WALLBOARD_MQTT_PASSWORD": ("LNXLINK_MQTT_PASS", "s3cret-not-printed"),
+}
+
+
+def test_the_shipped_profile_delivers_the_agents_login(
+    wallboard: FakeDevice,
+    reconcile: Callable[..., int],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The committed Wallboard Profile and kitchen Room, applied as they are.
+
+    Only the document's address moves, under the fake Device's root.
+    """
+
+    held = wallboard.root / "var" / "lib" / "wallboard" / "wallboard.env"
+    profile = wallboard.config_root / "shared" / PROFILE_NAME
+    profile.mkdir(parents=True)
+    for source in (SHIPPED / "shared" / PROFILE_NAME).iterdir():
+        text = source.read_text(encoding="utf-8")
+        text = text.replace("/var/lib/wallboard/wallboard.env", str(held))
+        text = text.replace("~/.ssh/coreelec_admin_ed25519", str(wallboard.identity))
+        (profile / source.name).write_text(text, encoding="utf-8")
+    room = wallboard.config_root / "rooms" / "kitchen"
+    room.mkdir(parents=True)
+    (room / "room.yaml").write_text(
+        (SHIPPED / "rooms" / "kitchen" / "room.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    wallboard.write_env(
+        f"WALLBOARD_DASHBOARD_URL='{DASHBOARD}'\n"
+        + "".join(f"{name}='{value}'\n" for name, (_, value) in MQTT_LOGIN.items())
+    )
+
+    assert reconcile("apply", "--room", "kitchen") == 0
+
+    # Each line read as one shell word, which undoes the renderer's quoting.
+    delivered = dict(
+        shlex.split(line)[0].split("=", 1)
+        for line in held.read_text(encoding="utf-8").splitlines()
+    )
+    for variable, value in MQTT_LOGIN.values():
+        assert delivered[variable] == value
+    assert "s3cret-not-printed" not in capsys.readouterr().out
+
+
+def test_the_env_example_names_the_agents_login() -> None:
+    """Whoever fills `.env` from the example is asked for every value."""
+
+    example = (SHIPPED.parent / ".env.example").read_text(encoding="utf-8")
+    for name in MQTT_LOGIN:
+        assert f"\n{name}=" in example
