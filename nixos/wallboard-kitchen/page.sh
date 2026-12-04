@@ -2,11 +2,11 @@
 # wallboard-page home | show <address> | browse | state
 #
 # Which page the Wallboard shows. The dashboard browser is the Firefox the
-# launcher keeps running on workspace 1, sway's first; it opens the address
-# in the session's runtime directory if there is one, and the dashboard
-# otherwise. Browse is a second Firefox, with an address bar and a profile
-# thrown away when it closes, on workspace 2 so it has the whole screen
-# above the bar.
+# launcher keeps running on DASHBOARD_WORKSPACE, sway's first; it opens the
+# address in the session's runtime directory if there is one, and the
+# dashboard otherwise. Browse is a second Firefox, with an address bar and a
+# profile thrown away when it closes, on BROWSE_WORKSPACE so it has the whole
+# screen above the bar. The workspaces come from the declaration.
 #
 #   home            the dashboard, from wherever the Wallboard is
 #   show <address>  that page instead; empty is home. Home Assistant's
@@ -35,7 +35,7 @@ case "${1:-}" in
     pkill -f -- 'firefox --kiosk' || true
     ;;
   browse)
-    swaymsg -q workspace 2
+    swaymsg -q workspace "$BROWSE_WORKSPACE"
     if ! pgrep -f -- "$browse_process" >/dev/null; then
       # However Browse closes, Home's button or its own last tab, what it
       # visited goes with it, and the dashboard comes back to the front.
@@ -44,7 +44,7 @@ case "${1:-}" in
         firefox --name "$browse_name" --no-remote --profile "$browse_profile" about:blank \
           >/dev/null 2>&1 || true
         rm -rf "$browse_profile"
-        swaymsg -q workspace 1
+        swaymsg -q workspace "$DASHBOARD_WORKSPACE"
       ) &
     fi
     ;;

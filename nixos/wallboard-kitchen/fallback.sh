@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # The one rule the Wallboard holds (ADR 0028): while the agent has lost its
 # connection, show the dashboard, and turn the screen off after 15 minutes
-# without a touch. While it is connected, Home Assistant decides.
+# without a touch. While it is connected, Home Assistant decides. While
+# Showing is TV it does nothing: nobody touches the screen to watch, and the
+# screen never goes off while Viewing (ADR 0028). After Exit, a connection
+# still lost sends the browser home.
 #
 # The agent is the only thing here that talks to the broker's port, so an
 # established connection to it is the agent's. That holds while the broker
@@ -18,6 +21,7 @@ while sleep 30; do
     connected=1
     continue
   fi
+  [[ $(wallboard-showing state) == TV ]] && continue
   # Once per loss: back to the dashboard, from a page Home Assistant asked
   # for, one tapped through to, or Browse.
   if [[ -n $connected ]]; then

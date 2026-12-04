@@ -7,6 +7,16 @@ let
   # the complete set of keys: one not listed here cannot log in.
   administrator = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+sLwJ95ZzaCFQi9TTiQmUTkoHy9gHa+/wl3BRfUL6+ coreelec-admin@jbmbp";
 
+  # Where each thing is shown, stated once for sway and the scripts: the
+  # dashboard browser on sway's first workspace, Browse on the second, and
+  # Kodi, known by its window's name, on the third.
+  places = {
+    DASHBOARD_WORKSPACE = "1";
+    BROWSE_WORKSPACE = "2";
+    TV_WORKSPACE = "3";
+    KODI_APP_ID = "Kodi";
+  };
+
   browser = pkgs.writeShellScript "wallboard-browser" (builtins.readFile ./browser.sh);
   sway = config.programs.sway.package;
 
@@ -23,6 +33,7 @@ let
   page = pkgs.writeShellApplication {
     name = "wallboard-page";
     runtimeInputs = [ sway config.programs.firefox.package pkgs.procps pkgs.coreutils ];
+    runtimeEnv = places;
     text = builtins.readFile ./page.sh;
   };
   keyboard = pkgs.writeShellApplication {
@@ -30,19 +41,36 @@ let
     runtimeInputs = [ pkgs.procps pkgs.coreutils ];
     text = builtins.readFile ./keyboard.sh;
   };
+  showing = pkgs.writeShellApplication {
+    name = "wallboard-showing";
+    runtimeInputs = [ sway pkgs.jq pkgs.systemd ];
+    runtimeEnv = places;
+    text = builtins.readFile ./showing.sh;
+  };
+
+  # Kodi 21, the theater's major version, with the add-ons the theater's
+  # Profile pins: both inputstreams, and NextPVR, which nixpkgs lacks.
+  # They sit in the Nix store, where Kodi finds them disabled until they
+  # are enabled.
+  kodi = pkgs.kodi-wayland.withPackages (addons: [
+    addons.inputstream-adaptive
+    addons.inputstream-ffmpegdirect
+    (addons.callPackage ./nextpvr.nix { })
+  ]);
+
   windowed = pkgs.writeShellApplication {
     name = "wallboard-windowed";
     runtimeInputs = [ sway pkgs.jq ];
+    runtimeEnv = places;
     text = builtins.readFile ./windowed.sh;
   };
   fallback = pkgs.writeShellApplication {
     name = "wallboard-fallback";
-    runtimeInputs = [ screen page pkgs.iproute2 pkgs.coreutils ];
+    runtimeInputs = [ screen page showing pkgs.iproute2 pkgs.coreutils ];
     text = builtins.readFile ./fallback.sh;
   };
 
-  # The bar along the bottom (#190): Home, Browse, Keyboard, and TV, which
-  # does nothing until Kodi arrives.
+  # The bar along the bottom: Home, Browse, Keyboard, and TV.
   barConfig = pkgs.writeText "wallboard-bar.json" (builtins.toJSON {
     layer = "top";
     position = "bottom";
@@ -52,7 +80,7 @@ let
     "custom/home" = { format = "Home"; on-click = "${page}/bin/wallboard-page home"; };
     "custom/browse" = { format = "Browse"; on-click = "${page}/bin/wallboard-page browse"; };
     "custom/keyboard" = { format = "Keyboard"; on-click = "${keyboard}/bin/wallboard-keyboard toggle"; };
-    "custom/tv" = { format = "TV"; };
+    "custom/tv" = { format = "TV"; on-click = "${showing}/bin/wallboard-showing tv"; };
   });
   barStyle = pkgs.writeText "wallboard-bar.css" ''
     * { font-family: sans-serif; font-size: 26px; }
@@ -108,7 +136,14 @@ let
   # units, restarting any a previous session left behind.
   swayConfig = pkgs.writeText "wallboard-sway-config" ''
     output * bg #000000 solid_color
+    # The screen's one mode at this size. Kodi cannot change the refresh
+    # rate while it shares the session with the browser.
+    output HDMI-A-1 mode 2560x1440@59.951Hz
     default_border none
+    # Kodi's workspace, wherever it was started from (wallboard-showing).
+    # Kodi names its window after it appears, so assign would miss it; a
+    # rule runs again when the name arrives.
+    for_window [app_id="${places.KODI_APP_ID}"] move container to workspace ${places.TV_WORKSPACE}
     seat * hide_cursor 3000
     exec sh -c 'systemctl --user import-environment SWAYSOCK WAYLAND_DISPLAY && systemctl --user restart wallboard-session.target'
     exec ${browser}
@@ -147,7 +182,7 @@ in
 
   users.mutableUsers = false;
   users.users.root.openssh.authorizedKeys.keys = [ administrator ];
-  # Owns the session, the browser and, later, Kodi. Riar connects as this
+  # Owns the session, the browser and Kodi. Riar connects as this
   # user (ADR 0027). It has no password: the session starts without one.
   users.users.wallboard = {
     isNormalUser = true;
@@ -157,7 +192,11 @@ in
     extraGroups = [ "video" "input" "i2c" ];
     openssh.authorizedKeys.keys = [ administrator ];
   };
-  systemd.tmpfiles.rules = [ "d /var/lib/wallboard 0750 wallboard users -" ];
+  systemd.tmpfiles.rules = [
+    "d /var/lib/wallboard 0750 wallboard users -"
+    # Kodi's userdata, at the theater's address (KODI_DATA, below).
+    "d /storage 0755 wallboard users -"
+  ];
 
   services.openssh = {
     enable = true;
@@ -198,6 +237,7 @@ in
     "wallboard-bar.service"
     "wallboard-keyboard.service"
     "wallboard-windowed.service"
+    "wallboard-kodi.service"
   ];
   services.greetd = {
     enable = true;
@@ -220,7 +260,7 @@ in
       (sessionUnit "The agent Home Assistant controls the Wallboard through"
         "${agent}/bin/lnxlink --config ${agentConfig} --ignore-systemd --log-directory %S/wallboard-agent --registry-path %S/wallboard-agent/registry.json")
       {
-        path = [ screen page keyboard ];
+        path = [ screen page keyboard showing ];
         serviceConfig = {
           # The MQTT login, and the dashboard's address.
           EnvironmentFile = "/var/lib/wallboard/wallboard.env";
@@ -243,6 +283,50 @@ in
       { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f %t/wallboard-keyboard-shown"; };
   systemd.user.services.wallboard-windowed =
     sessionUnit "Keeps the Wallboard's windows out of full screen" "${windowed}/bin/wallboard-windowed";
+
+  # Kodi runs only while asked for: entering TV starts it, leaving quits it,
+  # so nothing holds a tuner or the GPU behind the dashboard. It can run
+  # behind the browser, as a Riar Run starts it (ADR 0027).
+  systemd.user.services.wallboard-kodi = {
+    description = "Kodi, while the Wallboard is a television";
+    partOf = [ "wallboard-session.target" ];
+    environment = {
+      # Kodi's userdata at /storage/.kodi, the theater's address, so Riar
+      # reaches the same paths on both Devices (ADR 0027).
+      KODI_DATA = "/storage/.kodi";
+    };
+    serviceConfig = {
+      ExecStart = "${kodi}/bin/kodi";
+      # Kodi's own Exit, and a stop, both come back to the browser.
+      ExecStopPost = "-${showing}/bin/wallboard-showing browser";
+      # SIGTERM is a clean exit that saves Kodi's settings: give it time.
+      # Kodi's launcher script reports the signal as its own exit status.
+      # Kodi can hang winding down its add-on services after its settings
+      # are saved; the browser is back in front by then, and the timeout
+      # ends it with nothing lost.
+      TimeoutStopSec = 30;
+      SuccessExitStatus = 143;
+    };
+  };
+
+  # TV sound goes to the USB speakers, which PipeWire already prefers over
+  # the screen's HDMI audio. WirePlumber starts a new output at 0.4, which
+  # its cube-law curve makes a quiet -24 dB on the DAC itself; the speakers
+  # have their own volume, so the Wallboard sends them full scale.
+  services.pipewire.wireplumber.extraConfig.wallboard-volume = {
+    "wireplumber.settings"."device.routes.default-sink-volume" = 1.0;
+  };
+
+  # Kodi's power menu offers what logind lets this user do. The Wallboard is
+  # never shut down from its screen, so only Exit is left.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function (action, subject) {
+      if (subject.user == "wallboard" &&
+          /^org\.freedesktop\.login1\.(power-off|reboot|halt|suspend|hibernate)/.test(action.id)) {
+        return polkit.Result.NO;
+      }
+    });
+  '';
 
   programs.firefox = {
     enable = true;

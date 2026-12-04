@@ -1,10 +1,11 @@
 """The Wallboard's own controls, as an LNXlink module (ADR 0028).
 
 LNXlink's screen control knows only X11 and GNOME, and nothing in it replaces
-the page a browser shows or drives an on-screen keyboard. This module adds
-those, and reports how long the screen has gone untouched. Each is the
-session's own command (`wallboard-screen`, `wallboard-page`,
-`wallboard-keyboard`) or a file in the session's runtime directory.
+the page a browser shows, drives an on-screen keyboard, or knows Showing.
+This module adds those, and reports how long the screen has gone untouched.
+Each is the session's own command (`wallboard-screen`, `wallboard-page`,
+`wallboard-keyboard`, `wallboard-showing`) or a file in the session's
+runtime directory.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ def _run(*command: str) -> str:
 
 
 class Addon:
-    """Screen, Browser address, Keyboard, and the time since the last touch."""
+    """Screen, Browser address, Keyboard, Showing, and the last touch."""
 
     def __init__(self, lnxlink: Any) -> None:
         self.name = "Wallboard"
@@ -46,6 +47,12 @@ class Addon:
                 "type": "switch",
                 "icon": "mdi:keyboard",
                 "value_template": "{{ value_json.keyboard }}",
+            },
+            "Showing": {
+                "type": "select",
+                "icon": "mdi:television-guide",
+                "options": ["Browser", "TV"],
+                "value_template": "{{ value_json.showing }}",
             },
             "Since last touch": {
                 "type": "sensor",
@@ -69,6 +76,7 @@ class Addon:
             "screen": _run("wallboard-screen", "state"),
             "address": address,
             "keyboard": _run("wallboard-keyboard", "state"),
+            "showing": _run("wallboard-showing", "state"),
             "untouched": untouched,
         }
 
@@ -78,6 +86,8 @@ class Addon:
             _run("wallboard-screen", "on" if on else "off")
         elif topic[1] == "keyboard":
             _run("wallboard-keyboard", "show" if on else "hide")
+        elif topic[1] == "showing":
+            _run("wallboard-showing", "tv" if data == "TV" else "browser")
         elif topic[1] == "browser_address":
             # Empty returns to the dashboard. Either way Browse closes and the
             # browser starts again, which closes whatever was opened from the

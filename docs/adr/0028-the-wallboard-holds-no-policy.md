@@ -28,7 +28,9 @@ Assistant:
 - **A touch always wakes the screen.**
 - **A fallback while the agent has lost its connection:** the dashboard page,
   and the screen off after 15 minutes without a touch. The dashboard's address
-  is the only one the Wallboard knows.
+  is the only one the Wallboard knows. While Showing is TV the fallback waits:
+  nobody touches the screen to watch, and the screen is never turned off while
+  Viewing. It applies once Kodi is exited.
 
 Home Assistant gets no SSH key on this Device. The Ugoos Devices need one for
 the Kodi Lifecycle's gateway; here, entering and leaving TV is the Showing
