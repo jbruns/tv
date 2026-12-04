@@ -16,7 +16,7 @@ start `lnxlink/wallboard-kitchen/`.
 |---|---|
 | `switch.wallboard_kitchen_screen` | The screen on or off. Off powers the screen down; the page stays where it was. Its state follows the screen, whoever changed it: Home Assistant, a touch, or the fallback. |
 | `number.wallboard_kitchen_brightness_acr_eb321hqu_c_14200135e3e00` | The screen's own brightness, 0 to 100, set over DDC/CI. LNXlink names it after the monitor's model and serial number, so a replacement monitor brings a new entity. |
-| `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and starts the browser again on that page, which closes anything opened from the last one. Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
+| `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and starts the dashboard browser again on that page, which closes anything opened from the last one. Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
 
 ## Reported
@@ -36,9 +36,12 @@ page, can go full screen over it.
 | Button | Does |
 |---|---|
 | Home | Back to the dashboard, from anywhere: closes Browse and forgets any page Browser address set. |
-| Browse | A browser with an address bar, filling the screen above the bar, for typing any address. What it visits is forgotten when it closes. |
+| Browse | A second browser, with an address bar, filling the screen above the bar, for typing any address. What it visits is forgotten when it closes, however it closes. |
 | Keyboard | Shows or hides the on-screen keyboard. |
 | TV | Nothing yet. It joins Showing when Kodi arrives. |
+
+Home and Browse are both Showing Browser: they change which page is in front,
+not whether the Wallboard is a television.
 
 ## What the Wallboard does on its own
 

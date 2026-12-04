@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The Wallboard's browser: the dashboard, full screen, brought back if it
-# ever exits, because nobody in the kitchen can bring it back otherwise.
+# The Wallboard's dashboard browser: the dashboard, above the bar, brought
+# back if it ever exits, because nobody in the kitchen can bring it back
+# otherwise.
 #
 # It shows the page Home Assistant last set through the agent's Browser
 # address control, if any, kept in the session's runtime directory so it ends

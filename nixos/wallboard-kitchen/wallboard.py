@@ -15,12 +15,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
-# The page Home Assistant asked for, which `wallboard-page` keeps. Without
-# it, the dashboard.
-ADDRESS = RUNTIME / "wallboard-address"
 # Touched by the watcher on every touch.
-TOUCHED = RUNTIME / "wallboard-touched"
+TOUCHED = Path(os.environ["XDG_RUNTIME_DIR"]) / "wallboard-touched"
 
 
 def _run(*command: str) -> str:
@@ -61,10 +57,10 @@ class Addon:
         }
 
     def get_info(self) -> dict[str, Any]:
-        try:
-            address = ADDRESS.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            address = os.environ.get("WALLBOARD_DASHBOARD_URL", "")
+        # The page asked for, or the dashboard when none was.
+        address = _run("wallboard-page", "state") or os.environ.get(
+            "WALLBOARD_DASHBOARD_URL", ""
+        )
         try:
             untouched = round(time.time() - TOUCHED.stat().st_mtime)
         except FileNotFoundError:
