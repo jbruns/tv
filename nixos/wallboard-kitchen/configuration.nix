@@ -1,5 +1,5 @@
-# The kitchen's Wallboard (ADR 0027): a full-screen browser showing the
-# dashboard, and an agent Home Assistant controls it through (ADR 0028).
+# The kitchen's Wallboard (ADR 0027): a browser showing the dashboard above
+# a bar, and an agent Home Assistant controls it through (ADR 0028).
 { config, lib, pkgs, ... }:
 
 let
@@ -20,11 +20,47 @@ let
     runtimeInputs = [ sway screen pkgs.libinput pkgs.coreutils ];
     text = builtins.readFile ./touch.sh;
   };
+  page = pkgs.writeShellApplication {
+    name = "wallboard-page";
+    runtimeInputs = [ sway config.programs.firefox.package pkgs.procps pkgs.coreutils ];
+    text = builtins.readFile ./page.sh;
+  };
+  keyboard = pkgs.writeShellApplication {
+    name = "wallboard-keyboard";
+    runtimeInputs = [ pkgs.procps pkgs.coreutils ];
+    text = builtins.readFile ./keyboard.sh;
+  };
+  windowed = pkgs.writeShellApplication {
+    name = "wallboard-windowed";
+    runtimeInputs = [ sway pkgs.jq ];
+    text = builtins.readFile ./windowed.sh;
+  };
   fallback = pkgs.writeShellApplication {
     name = "wallboard-fallback";
-    runtimeInputs = [ screen pkgs.iproute2 pkgs.procps pkgs.coreutils ];
+    runtimeInputs = [ screen page pkgs.iproute2 pkgs.coreutils ];
     text = builtins.readFile ./fallback.sh;
   };
+
+  # The bar along the bottom (#190): Home, Browse, Keyboard, and TV, which
+  # does nothing until Kodi arrives.
+  barConfig = pkgs.writeText "wallboard-bar.json" (builtins.toJSON {
+    layer = "top";
+    position = "bottom";
+    height = 72;
+    exclusive = true;
+    modules-center = [ "custom/home" "custom/browse" "custom/keyboard" "custom/tv" ];
+    "custom/home" = { format = "Home"; on-click = "${page}/bin/wallboard-page home"; };
+    "custom/browse" = { format = "Browse"; on-click = "${page}/bin/wallboard-page browse"; };
+    "custom/keyboard" = { format = "Keyboard"; on-click = "${keyboard}/bin/wallboard-keyboard toggle"; };
+    "custom/tv" = { format = "TV"; };
+  });
+  barStyle = pkgs.writeText "wallboard-bar.css" ''
+    * { font-family: sans-serif; font-size: 26px; }
+    window#waybar { background: #111111; color: #eeeeee; }
+    #custom-home, #custom-browse, #custom-keyboard, #custom-tv {
+      padding: 0 56px; margin: 6px; background: #333333; border-radius: 10px;
+    }
+  '';
 
   agent = pkgs.callPackage ./lnxlink.nix { };
   # LNXlink names a module after its file, and Home Assistant's topics after
@@ -159,6 +195,9 @@ in
     "wallboard-agent.service"
     "wallboard-touch.service"
     "wallboard-fallback.service"
+    "wallboard-bar.service"
+    "wallboard-keyboard.service"
+    "wallboard-windowed.service"
   ];
   services.greetd = {
     enable = true;
@@ -181,7 +220,7 @@ in
       (sessionUnit "The agent Home Assistant controls the Wallboard through"
         "${agent}/bin/lnxlink --config ${agentConfig} --ignore-systemd --log-directory %S/wallboard-agent --registry-path %S/wallboard-agent/registry.json")
       {
-        path = [ screen pkgs.procps ];
+        path = [ screen page keyboard ];
         serviceConfig = {
           # The MQTT login, and the dashboard's address.
           EnvironmentFile = "/var/lib/wallboard/wallboard.env";
@@ -195,6 +234,15 @@ in
       (sessionUnit "The Wallboard's rule while the agent is disconnected" "${fallback}/bin/wallboard-fallback")
       # For the broker's port. It works without the document, on the default.
       { serviceConfig.EnvironmentFile = "-/var/lib/wallboard/wallboard.env"; };
+  systemd.user.services.wallboard-bar =
+    sessionUnit "The Wallboard's bar" "${pkgs.waybar}/bin/waybar --config ${barConfig} --style ${barStyle}";
+  systemd.user.services.wallboard-keyboard =
+    lib.recursiveUpdate
+      (sessionUnit "The Wallboard's on-screen keyboard" "${pkgs.wvkbd}/bin/wvkbd-mobintl -L 380 --hidden")
+      # It starts hidden, so whatever was recorded as shown no longer is.
+      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f %t/wallboard-keyboard-shown"; };
+  systemd.user.services.wallboard-windowed =
+    sessionUnit "Keeps the Wallboard's windows out of full screen" "${windowed}/bin/wallboard-windowed";
 
   programs.firefox = {
     enable = true;

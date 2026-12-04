@@ -8,7 +8,6 @@
 # has a port of its own, as 1883 is: one the browser also used would not do.
 set -euo pipefail
 
-address="${XDG_RUNTIME_DIR}/wallboard-address"
 touched="${XDG_RUNTIME_DIR}/wallboard-touched"
 untouched_limit=900
 
@@ -20,11 +19,10 @@ while sleep 30; do
     continue
   fi
   # Once per loss: back to the dashboard, from a page Home Assistant asked
-  # for or one tapped through to.
+  # for, one tapped through to, or Browse.
   if [[ -n $connected ]]; then
     connected=
-    rm -f "$address"
-    pkill -f -- 'firefox --kiosk' || true
+    wallboard-page home
   fi
   [[ -e $touched ]] || continue
   untouched=$(($(date +%s) - $(stat -c %Y "$touched")))

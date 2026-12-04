@@ -1,10 +1,10 @@
 """The Wallboard's own controls, as an LNXlink module (ADR 0028).
 
 LNXlink's screen control knows only X11 and GNOME, and nothing in it replaces
-the page a browser shows. This module adds both, and reports how long the
-screen has gone untouched. Each value comes from the session: sway for the
-screen, and two files in the session's runtime directory, which the touch
-watcher and this module keep.
+the page a browser shows or drives an on-screen keyboard. This module adds
+those, and reports how long the screen has gone untouched. Each is the
+session's own command (`wallboard-screen`, `wallboard-page`,
+`wallboard-keyboard`) or a file in the session's runtime directory.
 """
 
 from __future__ import annotations
@@ -15,25 +15,17 @@ import time
 from pathlib import Path
 from typing import Any
 
-RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
-# The page Home Assistant asked for. Without it, the dashboard.
-ADDRESS = RUNTIME / "wallboard-address"
 # Touched by the watcher on every touch.
-TOUCHED = RUNTIME / "wallboard-touched"
+TOUCHED = Path(os.environ["XDG_RUNTIME_DIR"]) / "wallboard-touched"
 
 
-def _screen(command: str) -> str:
-    completed = subprocess.run(
-        ["wallboard-screen", command],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def _run(*command: str) -> str:
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
     return completed.stdout.strip()
 
 
 class Addon:
-    """Screen, Browser address, and the time since the last touch."""
+    """Screen, Browser address, Keyboard, and the time since the last touch."""
 
     def __init__(self, lnxlink: Any) -> None:
         self.name = "Wallboard"
@@ -50,6 +42,11 @@ class Addon:
                 "icon": "mdi:web",
                 "value_template": "{{ value_json.address }}",
             },
+            "Keyboard": {
+                "type": "switch",
+                "icon": "mdi:keyboard",
+                "value_template": "{{ value_json.keyboard }}",
+            },
             "Since last touch": {
                 "type": "sensor",
                 "icon": "mdi:gesture-tap",
@@ -60,28 +57,29 @@ class Addon:
         }
 
     def get_info(self) -> dict[str, Any]:
-        try:
-            address = ADDRESS.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            address = os.environ.get("WALLBOARD_DASHBOARD_URL", "")
+        # The page asked for, or the dashboard when none was.
+        address = _run("wallboard-page", "state") or os.environ.get(
+            "WALLBOARD_DASHBOARD_URL", ""
+        )
         try:
             untouched = round(time.time() - TOUCHED.stat().st_mtime)
         except FileNotFoundError:
             untouched = None
         return {
-            "screen": _screen("state"),
+            "screen": _run("wallboard-screen", "state"),
             "address": address,
+            "keyboard": _run("wallboard-keyboard", "state"),
             "untouched": untouched,
         }
 
     def start_control(self, topic: list[str], data: str) -> None:
+        on = data.upper() == "ON"
         if topic[1] == "screen":
-            _screen("on" if data.upper() == "ON" else "off")
+            _run("wallboard-screen", "on" if on else "off")
+        elif topic[1] == "keyboard":
+            _run("wallboard-keyboard", "show" if on else "hide")
         elif topic[1] == "browser_address":
-            # Empty returns to the dashboard. Either way the browser starts
-            # again, which closes whatever was opened from the last page.
-            if data.strip():
-                ADDRESS.write_text(data.strip(), encoding="utf-8")
-            else:
-                ADDRESS.unlink(missing_ok=True)
-            subprocess.run(["pkill", "-f", "--", "firefox --kiosk"], check=False)
+            # Empty returns to the dashboard. Either way Browse closes and the
+            # browser starts again, which closes whatever was opened from the
+            # last page.
+            _run("wallboard-page", "show", data.strip())
