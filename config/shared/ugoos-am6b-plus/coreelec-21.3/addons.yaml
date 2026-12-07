@@ -132,9 +132,9 @@ addons:
     patched_files:
       lib/monitor.py: "ab3d01700339e2c3f6690c954ebae76c13b6246d87087b973bb18ed7e7b15dac"
   - id: skin.arctic.fuse.3
-    version: "3.6.0"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.6.0.zip
-    sha256: "cd069aa57109bed49739f7cce99656598960b886ecfdfc689f2809a2c0a993e9"
+    version: "3.6.3"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.6.3.zip
+    sha256: "fd0e9c1e951917b8b4f16491739c57fc01153b97105abb9d4dd62c160573aedb"
     role: chosen
     channel: jurialmunkey-omega
     notes: >-
@@ -435,6 +435,13 @@ addons:
     version: "1.0.4"
     url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.weather/resource.images.arctic.weather-1.0.4.zip
     sha256: "a7e84af8747611c8517bfb278b7610053653c95107a10307dc48ee15e6cef0c4"
+    role: dependency
+    channel: jurialmunkey-repo
+    notes: ~
+  - id: resource.font.inter.unicode
+    version: "0.0.2"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.font.inter.unicode/resource.font.inter.unicode-0.0.2.zip
+    sha256: "2396a81ad310446a13e1a49a9f85f53d95bd0bb3666fedb7f13ae65bc9e20bd8"
     role: dependency
     channel: jurialmunkey-repo
     notes: ~
