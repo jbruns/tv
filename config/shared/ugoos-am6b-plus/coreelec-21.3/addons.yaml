@@ -411,9 +411,9 @@ addons:
     channel: kodi-omega
     notes: ~
   - id: script.skinvariables
-    version: "2.3.15"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.skinvariables/script.skinvariables-2.3.15.zip
-    sha256: "6328f7badcd0d583379bbae461e40589bfe72fe6d4ef9d95584297f3bbd56441"
+    version: "2.3.16"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.skinvariables/script.skinvariables-2.3.16.zip
+    sha256: "8e0d9a1dc45c78845d1162c48af12174cb459df68e66c55b35749894b4061798"
     role: dependency
     channel: jurialmunkey-omega
     notes: ~
