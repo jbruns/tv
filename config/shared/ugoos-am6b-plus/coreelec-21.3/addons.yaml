@@ -79,9 +79,9 @@ addons:
     channel: dontpanic-omega
     notes: ~
   - id: repository.jurialmunkey
-    version: "3.6"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/repository.jurialmunkey/repository.jurialmunkey-3.6.zip
-    sha256: "298de6380d823e0879541e308fa78a6f0a21b6f399204150dbaf7f942e1b728d"
+    version: "3.7"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/repository.jurialmunkey/repository.jurialmunkey-3.7.zip
+    sha256: "29acea30e7776f2dfcc7848eead547f45b90150aa93aa58217534a730105a503"
     role: repository
     channel: jurialmunkey-repo
     notes: ~
