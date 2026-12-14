@@ -132,9 +132,9 @@ addons:
     patched_files:
       lib/monitor.py: "ab3d01700339e2c3f6690c954ebae76c13b6246d87087b973bb18ed7e7b15dac"
   - id: skin.arctic.fuse.3
-    version: "3.6.0"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.6.0.zip
-    sha256: "cd069aa57109bed49739f7cce99656598960b886ecfdfc689f2809a2c0a993e9"
+    version: "3.7.5"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.7.5.zip
+    sha256: "b798806eda0ce42587b99ec0c1f9a6c78cef47aace26f96b3cb57f96b4f71f35"
     role: chosen
     channel: jurialmunkey-omega
     notes: >-
@@ -411,9 +411,9 @@ addons:
     channel: kodi-omega
     notes: ~
   - id: script.skinvariables
-    version: "2.3.15"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.skinvariables/script.skinvariables-2.3.15.zip
-    sha256: "6328f7badcd0d583379bbae461e40589bfe72fe6d4ef9d95584297f3bbd56441"
+    version: "2.3.22"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.skinvariables/script.skinvariables-2.3.22.zip
+    sha256: "523daff9883a32064e549e26eb40c7f7bd40ad69aa7ae1a349a7f3b1616ee3b4"
     role: dependency
     channel: jurialmunkey-omega
     notes: ~
