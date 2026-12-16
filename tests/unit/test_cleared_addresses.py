@@ -326,6 +326,7 @@ CLEARED_IDS = (
     "HomeSwitcher.1104.Spotlight.Label",
     "HomeSwitcher.1104.Spotlight.Path",
     "HomeSwitcher.1104.Spotlight.Target",
+    "HomeSwitcher.1108.Toggle",
     "optionstiles.03.path",
     "optionstiles.03.target",
 )
@@ -389,8 +390,8 @@ def test_the_shipped_profile_declares_the_arctic_fuse_document() -> None:
     # declared in the dialect that writes every node typed.
     assert document["dialect"] == "skin"
     assert cleared == CLEARED_IDS
-    assert len(settings) == 40
-    assert len(valued) == 28
+    assert len(settings) == 43
+    assert len(valued) == 30
     # Nothing in this document names a value, and nothing clears with a value.
     assert all("from_env" not in entry for entry in settings)
     assert all("value" not in entry for entry in settings if entry.get("unset"))
@@ -432,7 +433,7 @@ def test_no_valued_arctic_fuse_setting_plans_as_a_create(
         for line in capsys.readouterr().out.splitlines()
         if str(device.skin) in line
     ]
-    assert len(reported) == 28
+    assert len(reported) == 30
     assert all(line.startswith("update ") for line in reported)
 
 

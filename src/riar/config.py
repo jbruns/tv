@@ -144,11 +144,15 @@ class Addresses:
     """The Device addresses Riar knows the meaning of.
 
     Every other address reaches Riar as the State Address of a
-    Resource. These five do not: Riar knows which unit reads the
+    Resource. These six do not: Riar knows which unit reads the
     timezone cache and which reads `sshd.conf`, where add-ons live, which
-    database holds their enabled flags, and where Kodi lists the add-ons it
-    ships with — but knowing what an address *means* is not the same as
-    knowing where it *is*.
+    database holds their enabled flags, where Kodi lists the add-ons it
+    ships with, and that Kodi runs as a unit — but knowing what an address
+    *means* is not the same as knowing where it *is*.
+
+    `kodi_unit` is the one address that is not a path: the name of the
+    systemd unit that runs Kodi. CoreELEC's is the system's `kodi.service`;
+    the Wallboard's is its session user's own (ADR 0027).
 
     So the meaning stays in code and the address is declared here. The Kodi
     schema version is in the database's filename, so a Profile branched for a
@@ -165,6 +169,7 @@ class Addresses:
     addons: str | None
     addon_database: str | None
     addon_manifest: str | None
+    kodi_unit: str | None
 
 
 @dataclass(frozen=True)
@@ -219,6 +224,21 @@ class AddonArtifact:
     channel: str | None = None
     patches: tuple[artifact.Patch, ...] = ()
     patched_files: Mapping[str, str | None] = MappingProxyType({})
+
+
+@dataclass(frozen=True)
+class SuppliedAddon:
+    """A record of the Artifact Lock for an add-on the platform supplies.
+
+    It states no version, URL or hash, because there is nothing to fetch:
+    NixOS builds the Wallboard's binary add-ons with Kodi and keeps them in
+    the Nix store, where Riar never writes, and owns their version. Riar
+    only enables it (ADR 0027).
+    """
+
+    id: str
+    role: str
+    notes: str | None = None
 
 
 @dataclass(frozen=True)
@@ -430,6 +450,7 @@ class DesiredState:
     playlists: tuple[SmartPlaylist, ...]
     documents: tuple[SettingsDocument, ...]
     addons: tuple[AddonArtifact, ...] = ()
+    supplied_addons: tuple[SuppliedAddon, ...] = ()
     shortcut_nodes: tuple[ShortcutNode, ...] = ()
     shortcut_rebuild: ShortcutRebuild | None = None
     whole_documents: tuple[WholeDocument, ...] = ()
@@ -1016,6 +1037,7 @@ ADDRESS_KEYS = (
     "addons",
     "addon_database",
     "addon_manifest",
+    "kodi_unit",
 )
 
 
@@ -1036,6 +1058,9 @@ def _addresses(source: Path, raw: Any) -> Addresses:
     held: dict[str, str | None] = {}
     for key in ADDRESS_KEYS:
         address = _stated(source, f"the {key} address", mapping[key])
+        if key == "kodi_unit":
+            held[key] = address
+            continue
         if address is not None and not address.startswith("/"):
             raise ConfigError(
                 f"{source}: the {key} address must be absolute: {address}"
@@ -1167,7 +1192,9 @@ def _channels(source: Path, raw: Any) -> dict[str, Channel]:
     return {channel.name: channel for channel in held}
 
 
-def _addon(source: Path, raw: Any, channels: Mapping[str, Channel]) -> AddonArtifact:
+def _addon(
+    source: Path, raw: Any, channels: Mapping[str, Channel]
+) -> AddonArtifact | SuppliedAddon:
     """One record of the Artifact Lock, rejected here rather than mid-Run."""
 
     mapping = _fields(
@@ -1180,6 +1207,15 @@ def _addon(source: Path, raw: Any, channels: Mapping[str, Channel]) -> AddonArti
     addon_id = _text(source, "an add-on id", mapping["id"])
     if not ADDON_ID.fullmatch(addon_id):
         raise ConfigError(f"{source}: not a well-formed add-on id: {addon_id}")
+    artifact_keys = ("version", "url", "sha256")
+    stated = [mapping[key] is not None for key in artifact_keys]
+    if not all(stated):
+        if any(stated):
+            raise ConfigError(
+                f"{source}: {addon_id} states some of version, url and sha256 "
+                "and not all: an add-on the platform supplies states none"
+            )
+        return _supplied(source, addon_id, mapping)
     version = _text(source, f"the version of {addon_id}", mapping["version"])
     if not ADDON_VERSION.fullmatch(version):
         raise ConfigError(
@@ -1197,12 +1233,7 @@ def _addon(source: Path, raw: Any, channels: Mapping[str, Channel]) -> AddonArti
             f"characters: {digest}"
         )
     notes = mapping["notes"]
-    role = _text(source, f"the role of {addon_id}", mapping["role"])
-    if role not in ADDON_ROLES:
-        raise ConfigError(
-            f"{source}: the role of {addon_id} must be one of "
-            f"{', '.join(ADDON_ROLES)}: {role}"
-        )
+    role = _role(source, addon_id, mapping["role"])
     channel = mapping["channel"]
     if channel is not None:
         channel = _text(source, f"the channel of {addon_id}", channel)
@@ -1229,21 +1260,60 @@ def _addon(source: Path, raw: Any, channels: Mapping[str, Channel]) -> AddonArti
     )
 
 
-def _addons(source: Path) -> tuple[AddonArtifact, ...]:
-    """The Artifact Lock, which every Profile has and which may be empty.
+def _supplied(source: Path, addon_id: str, mapping: Mapping[str, Any]) -> SuppliedAddon:
+    """A record for an add-on the platform supplies: nothing to fetch or watch."""
 
-    It is a separate file from the Profile, and a required one: a Profile
-    whose Lock had gone missing would plan nothing for every add-on in the
-    fleet and report a converged Device.
-    """
+    for key in ("channel", "patches", "patched_files"):
+        if mapping.get(key) is not None:
+            raise ConfigError(
+                f"{source}: {addon_id} is supplied by the platform and states "
+                f"a {key}, which only an add-on Riar fetches has"
+            )
+    role = _role(source, addon_id, mapping["role"])
+    notes = mapping["notes"]
+    return SuppliedAddon(
+        id=addon_id,
+        role=role,
+        notes=(
+            None if notes is None else _text(source, f"the notes of {addon_id}", notes)
+        ),
+    )
 
-    return artifact_lock(source)[1]
+
+def _role(source: Path, addon_id: str, raw: Any) -> str:
+    role = _text(source, f"the role of {addon_id}", raw)
+    if role not in ADDON_ROLES:
+        raise ConfigError(
+            f"{source}: the role of {addon_id} must be one of "
+            f"{', '.join(ADDON_ROLES)}: {role}"
+        )
+    return role
 
 
 def artifact_lock(
     source: Path,
 ) -> tuple[dict[str, Channel], tuple[AddonArtifact, ...]]:
-    """The Release Channels an Artifact Lock names, and the records it holds."""
+    """The Release Channels an Artifact Lock names, and the Artifacts it pins.
+
+    A record for an add-on the platform supplies is not here: there is
+    nothing to fetch, patch or propose for it.
+    """
+
+    channels, records = _lock(source)
+    return channels, tuple(
+        record for record in records if isinstance(record, AddonArtifact)
+    )
+
+
+def _lock(
+    source: Path,
+) -> tuple[dict[str, Channel], tuple[AddonArtifact | SuppliedAddon, ...]]:
+    """The Release Channels an Artifact Lock names, and every record it holds.
+
+    The Lock is a separate file from the Profile, and a required one, which
+    may be empty: a Profile whose Lock had gone missing would plan nothing for
+    every add-on in the fleet and report a converged Device.
+    """
 
     if not source.is_file():
         raise ConfigError(f"no {ADDONS} beside the Profile: {source}")
@@ -1506,7 +1576,7 @@ def lock(config_root: Path, room: str) -> tuple[Path, tuple[AddonArtifact, ...]]
 
     _, _, profile_file = _resolved(config_root, room)
     document = profile_file.with_name(ADDONS)
-    return document, _addons(document)
+    return document, artifact_lock(document)[1]
 
 
 def _smart_playlists(source: Path, raw: Any) -> tuple[SmartPlaylist, ...]:
@@ -1573,7 +1643,7 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
     constants = _constants(profile_file, profile["constants"])
     addresses = _addresses(profile_file, profile["addresses"])
     document = profile_file.with_name(ADDONS)
-    addons = _addons(document)
+    addons = _lock(document)[1]
     # An add-on is installed where `addons` says and enabled in the database
     # `addon_database` names, so a Lock that pins one needs both.
     for key in ("addons", "addon_database"):
@@ -1585,6 +1655,11 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
     room_documents = _documents(
         room_file, named, constants, "settings_documents", overlay["settings_documents"]
     )
+    if addons and addresses.kodi_unit is None:
+        raise ConfigError(
+            f"{document}: pins add-ons, and the Profile states the kodi_unit "
+            "address as ~"
+        )
 
     transport = _fields(
         profile_file,
@@ -1645,6 +1720,20 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
             "node never reaches the skin"
         )
 
+    # A Kodi document written under a running Kodi is overwritten from
+    # memory as Kodi exits, so whatever declares one needs the unit to stop.
+    kodis = [
+        declared.document
+        for declared in merged
+        if declared.dialect in kodi_settings.KODI_DIALECTS
+    ]
+    if (kodis or nodes) and addresses.kodi_unit is None:
+        raise ConfigError(
+            f"{profile_file}: declares Kodi's documents "
+            f"({', '.join(kodis) or 'Shortcut Nodes'}), and states the "
+            "kodi_unit address as ~"
+        )
+
     return DesiredState(
         room=_text(room_file, "room", overlay["room"]),
         hostname=hostname,
@@ -1659,7 +1748,10 @@ def load(config_root: Path, room: str, env_path: Path) -> DesiredState:
         authorized_keys=authorized,
         playlists=parsed,
         documents=merged,
-        addons=addons,
+        addons=tuple(addon for addon in addons if isinstance(addon, AddonArtifact)),
+        supplied_addons=tuple(
+            addon for addon in addons if isinstance(addon, SuppliedAddon)
+        ),
         shortcut_nodes=tuple(
             _shortcut_node(shortcuts_file, by_file, entry) for entry in nodes
         ),

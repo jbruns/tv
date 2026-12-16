@@ -1,3 +1,437 @@
-# The Artifact Lock. Nothing is pinned until the Wallboard has Kodi.
-channels: {}
-addons: []
+# The Artifact Lock for the Beelink SER5 / NixOS 26.11 Profile, the Wallboard's.
+#
+# One record per add-on: the version this Profile installs, the URL the
+# archive comes from, and the SHA-256 of the bytes that URL must return. A
+# fetch returning anything else fails the Run rather than installing
+# (ADR 0017).
+#
+# Appearing here is the statement that the add-on should be installed at this
+# version *and* enabled. The two are never independently desirable, so they
+# are one declaration that cannot disagree with itself (ADR 0018).
+#
+# This is a lock file, not a manifest. It lives beside the Profile's other
+# files rather than inside one because the Update Proposal Action rewrites it
+# to propose version bumps, and a bot editing the file humans edit for
+# settings turns every bump into a conflict with unrelated work.
+#
+# Two fields answer two different questions, and only a human reads either.
+# `role` answers "why is this add-on here at all": `chosen` is a decision
+# someone made, `dependency` is a consequence of one, and `repository` is the
+# kind whose enablement could invite Kodi to go and fetch something. `notes`
+# answers "why this version and not the newest", and a record with nothing to
+# explain states `~`. Most of these say `~`: a pin is a known-good version
+# someone ran, and "newest" is a question for the update proposer, not a claim
+# this file makes.
+#
+# Three add-ons carry Artifact Patches: upstream has broken them, and they
+# cannot be correct without four one-line fixes. The diffs are in patches/,
+# the record lists the ones it applies, and `patched_files` records what each
+# diff produces — a patched add-on is observed by its version *and* by those
+# hashes, because correcting a patch does not move the version. Those hashes
+# are generated: run `record-patches` rather than editing them by hand.
+#
+# `channel` names the Release Channel each pin came from, and `propose-updates`
+# watches it for newer Stable Releases (ADR 0022). One add-on id is published
+# in more than one place at different versions, so a pin is compared only
+# against its own channel. Each channel is a Kodi repository `addons.xml` for
+# Kodi Omega, taken from the `<dir>` its repository add-on publishes for
+# Kodi 21, or a GitHub repository's tags. A repository add-on that moves a
+# directory is reported by its proposal, and a human edits this map.
+
+channels:
+  kodi-omega:
+    addons_xml: https://mirrors.kodi.tv/addons/omega/addons.xml.gz
+  jurialmunkey-omega:
+    addons_xml: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/addons.xml
+  jurialmunkey-repo:
+    addons_xml: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/addons.xml
+  dontpanic-omega:
+    addons_xml: https://raw.githubusercontent.com/pannal/dontpanickodi/master/omega/zips/addons.xml
+  emby-v21:
+    addons_xml: https://embydata.com/downloads/addons/xbmb3c/multi-repo/release/v21_omega/addons.xml
+  weather-ha:
+    github_tags: Eugeniusz-Gienek/kodi_weather_ha
+
+addons:
+# --- Repositories -----------------------------------------------------------
+# Installed so Kodi can surface an available update in its own interface.
+# Nothing installs from them: `ADDON_UPDATE_MODE` is `notify`, and every
+# version this Profile runs is pinned here.
+  - id: repository.emby.kodi
+    version: "1.0.8"
+    url: https://kodi.emby.tv/repository.emby.kodi-1.0.8.zip
+    sha256: "03ad3e5babec40e5938f04045a5bf8fd4fc87a416d5281e43d6d5a17a58f7b17"
+    role: repository
+    channel: ~
+    notes: >-
+      Emby publishes this repository add-on only as a ZIP in the directory
+      listing at kodi.emby.tv. No Kodi repository index lists it, including
+      the one it installs, so no Release Channel watches it and a newer
+      version is found by reading that listing.
+  - id: repository.dontpanic
+    version: "0.2.11"
+    url: https://raw.githubusercontent.com/pannal/dontpanickodi/master/omega/zips/repository.dontpanic/repository.dontpanic-0.2.11.zip
+    sha256: "0f1ebd3f78efd078f316275d12edfc86aabc175fac537b620cd3b863dda77bf1"
+    role: repository
+    channel: dontpanic-omega
+    notes: ~
+  - id: repository.jurialmunkey
+    version: "3.6"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/repository.jurialmunkey/repository.jurialmunkey-3.6.zip
+    sha256: "298de6380d823e0879541e308fa78a6f0a21b6f399204150dbaf7f942e1b728d"
+    role: repository
+    channel: jurialmunkey-repo
+    notes: ~
+
+# --- Chosen -----------------------------------------------------------------
+# Bumping one of these is a decision. Removing one should take with it any
+# dependency below that nothing else needs.
+  - id: plugin.service.emby-next-gen
+    version: "11.1.27"
+    url: https://embydata.com/downloads/addons/xbmb3c/multi-repo/release/v21_omega/plugin.service.emby-next-gen/plugin.service.emby-next-gen-11.1.27.zip
+    sha256: "2ae9b76aa763cd44d4296882ecc076372bf0d2aba50b0cf08ae5797a4983c402"
+    role: chosen
+    channel: emby-v21
+    notes: ~
+  - id: plugin.video.themoviedb.helper
+    version: "6.22.7"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-6.22.7.zip
+    sha256: "737ff93f36ff87d1ff3b53e28d648ef1d5adb038d66e70212cc65e0962d8251b"
+    role: chosen
+    channel: jurialmunkey-omega
+    notes: ~
+    patches:
+      - 0001-workers-are-daemon-threads.patch
+    patched_files:
+      resources/tmdbhelper/lib/monitor/service.py: "cf4bc8858b857b80890166aa7e14d7349f7dc8d1f8a8630e894bc8d4f0334cd4"
+  - id: pvr.nextpvr
+    version: ~
+    url: ~
+    sha256: ~
+    role: chosen
+    channel: ~
+    notes: >-
+      Supplied by the platform: the Wallboard's NixOS declaration builds
+      21.3.2, NextPVR's last Kodi 21 release, with Kodi itself, in the Nix
+      store. Riar only enables it.
+  - id: script.plexmod
+    version: "1.3.19"
+    url: https://raw.githubusercontent.com/pannal/dontpanickodi/eba134ac09bfe4916b3511d1e377bf6bb03a947e/omega/zips/script.plexmod/script.plexmod-1.3.19.zip
+    sha256: "885b48b724a525a1412df09db8c69f4ec0eebb6da06d6e0509df097b3ac19816"
+    role: chosen
+    channel: dontpanic-omega
+    notes: >-
+      The latest published stable PM4K release, taken from an immutable commit
+      in the publisher's own Don't Panic repository rather than from the
+      moving master branch.
+    patches:
+      - 0001-guard-a-home-window-that-is-gone.patch
+    patched_files:
+      lib/monitor.py: "ab3d01700339e2c3f6690c954ebae76c13b6246d87087b973bb18ed7e7b15dac"
+  - id: skin.arctic.fuse.3
+    version: "3.6.0"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.6.0.zip
+    sha256: "cd069aa57109bed49739f7cce99656598960b886ecfdfc689f2809a2c0a993e9"
+    role: chosen
+    channel: jurialmunkey-omega
+    notes: >-
+      The Shortcut Nodes and view types this Profile declares are written
+      against this skin version, and the view include the skin compiles is
+      derived from them. A bump re-reads both and is reviewed with them.
+  - id: weather.ha
+    version: "0.0.6.6"
+    url: https://codeload.github.com/Eugeniusz-Gienek/kodi_weather_ha/zip/refs/tags/0.0.6.6
+    sha256: "2978014d258c01e3b5ce73d2a8a73bb3e7d29e64b4d36ae35a355d5665760ae5"
+    role: chosen
+    channel: weather-ha
+    notes: >-
+      The Kodi mirror publishes only 0.0.5, 0.0.6.3 and 0.0.6.4.1, and the
+      upstream 0.0.6.6 release carries no attached asset, so the pin is the
+      publisher's own tag archive. It is rooted at kodi_weather_ha-0.0.6.6
+      rather than at the add-on id.
+    patches:
+      - 0001-settings-int-is-number-on-kodi-21.patch
+      - 0002-continue-when-the-request-raises.patch
+    patched_files:
+      lib/homeassistant/_adapter.py: "0f1ffeb438a91c18c865101cc181450b8f7430dedb5cc30df5711377e87c17a4"
+      resources/settings.xml: "c2ab0d8da2fa70124b3e7e31fd4c14070f2b532d404588ad68d1a3a7d957dd9a"
+  - id: resource.language.en_us
+    version: "11.0.85"
+    url: https://mirrors.kodi.tv/addons/omega/resource.language.en_us/resource.language.en_us-11.0.85.zip
+    sha256: "cb5ff72a2fb019f6b0522173f193e76369a23b878e91dbdf470b0ccc401dbf59"
+    role: chosen
+    channel: kodi-omega
+    notes: ~
+
+  # Arctic Fuse 3's supported optional add-ons, chosen for the skin rather
+  # than required by it. script.artistslideshow is what brings
+  # script.module.defusedxml and script.module.future below.
+  - id: script.artistslideshow
+    version: "4.2.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.artistslideshow/script.artistslideshow-4.2.1.zip
+    sha256: "acfb05310a44485a06686a188d9d2c8afe7fcac0ebf24e7bfc1beeed0c64a694"
+    role: chosen
+    channel: kodi-omega
+    notes: ~
+  - id: resource.images.arctic.waves
+    version: "0.0.2"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.waves/resource.images.arctic.waves-0.0.2.zip
+    sha256: "bb97ce4d47095765b3a29893d06bd2e2807d0fc975bd7d6fcc77ae6623581f04"
+    role: chosen
+    channel: jurialmunkey-repo
+    notes: ~
+  - id: resource.images.weatherfanart.multi
+    version: "0.0.6"
+    url: https://mirrors.kodi.tv/addons/omega/resource.images.weatherfanart.multi/resource.images.weatherfanart.multi-0.0.6.zip
+    sha256: "e642b7cfd45e935b665025898036cb0a85a1f252f5295650a3e794084844b2cc"
+    role: chosen
+    channel: kodi-omega
+    notes: ~
+  - id: resource.images.moviecountryicons.maps
+    version: "0.0.1"
+    url: https://mirrors.kodi.tv/addons/omega/resource.images.moviecountryicons.maps/resource.images.moviecountryicons.maps-0.0.1.zip
+    sha256: "566cb5e98d9801f93a10dd5c0d6f57f7cfcba61d11996df2b4f9fc860d1e322b"
+    role: chosen
+    channel: kodi-omega
+    notes: ~
+  - id: resource.images.studios.white
+    version: "0.0.34"
+    url: https://mirrors.kodi.tv/addons/omega/resource.images.studios.white/resource.images.studios.white-0.0.34.zip
+    sha256: "cd6f96143e1efe423f85adcd2b0d9466ad4bcd5bcb0a4c5310b3916faf438e3e"
+    role: chosen
+    channel: kodi-omega
+    notes: ~
+  - id: resource.uisounds.fromashes
+    version: "3.0.01"
+    url: https://mirrors.kodi.tv/addons/omega/resource.uisounds.fromashes/resource.uisounds.fromashes-3.0.01.zip
+    sha256: "63fb3d37196cecf617eabde5f3c1a4b3795ee4f48ee15a242d43dbe65915d5a7"
+    role: chosen
+    channel: kodi-omega
+    notes: ~
+
+  # Installed by hand from the official Kodi repository. It is Profile intent
+  # like anything else someone chose. Its one dependency is below.
+  - id: plugin.program.autocompletion
+    version: "2.1.2"
+    url: https://mirrors.kodi.tv/addons/omega/plugin.program.autocompletion/plugin.program.autocompletion-2.1.2.zip
+    sha256: "0432e06967bef696ab34298d46c23143fdfde5ed30c98a1854e89b868d5d669a"
+    role: chosen
+    channel: kodi-omega
+    notes: >-
+      An operator install from the official Kodi repository, now recorded in
+      the Artifact Lock. Add-on updates are `notify`, so this is the version
+      the fleet is running.
+
+# --- Dependencies -----------------------------------------------------------
+# Each of these is here because something above requires it. Which add-on
+# requires which is in `<requires>` and is not restated here. A newer Stable
+# Release of one is proposed like any other, because the external services
+# these talk to change and the fix lands wherever it lands (ADR 0022).
+  - id: script.module.autocompletion
+    version: "2.1.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.autocompletion/script.module.autocompletion-2.1.1.zip
+    sha256: "e26bbc0550534f765a2a4cf82d9359142fd7b6cf97a5d6fe9ab575681899eb83"
+    role: dependency
+    channel: kodi-omega
+    notes: >-
+      Required by plugin.program.autocompletion, and pinned because that chosen
+      add-on is now recorded in the Artifact Lock.
+  - id: inputstream.adaptive
+    version: ~
+    url: ~
+    sha256: ~
+    role: dependency
+    channel: ~
+    notes: >-
+      Supplied by the platform: nixpkgs' build for its Kodi, in the Nix
+      store. Riar only enables it.
+  - id: inputstream.ffmpegdirect
+    version: ~
+    url: ~
+    sha256: ~
+    role: dependency
+    channel: ~
+    notes: >-
+      Supplied by the platform, like inputstream.adaptive.
+
+  # Everything below is a transitive dependency of something above, pinned
+  # at the version this fleet has run. The sources are the Kodi Omega index
+  # and jurialmunkey's own repository, which publish different versions of
+  # the add-ons they both carry.
+  - id: resource.font.robotocjksc
+    version: "0.0.3"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/resource.font.robotocjksc/resource.font.robotocjksc-0.0.3.zip
+    sha256: "58c3e32cafbbf0984896c4ab317c820e555f3deacae977598e4a03a0f8139743"
+    role: dependency
+    channel: jurialmunkey-omega
+    notes: ~
+  - id: resource.images.studios.coloured
+    version: "0.0.24"
+    url: https://mirrors.kodi.tv/addons/omega/resource.images.studios.coloured/resource.images.studios.coloured-0.0.24.zip
+    sha256: "de985b7c671e1f171f8ac8a71a9f24f035ffabebaeee3c3a173e570d8b3c50d6"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: resource.images.weathericons.white
+    version: "0.0.6"
+    url: https://mirrors.kodi.tv/addons/omega/resource.images.weathericons.white/resource.images.weathericons.white-0.0.6.zip
+    sha256: "89466f3c5d1e269e68f9caf3a3b732bc85875f62ab3dd5536730eae19e4d5a2c"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.addon.signals
+    version: "0.0.6+matrix.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.addon.signals/script.module.addon.signals-0.0.6+matrix.1.zip
+    sha256: "a41629f328429d08d79ef3c8b59c93d6f4c06b1a6e76806babd44f2457a9a1fb"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.certifi
+    version: "2023.5.7"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.certifi/script.module.certifi-2023.5.7.zip
+    sha256: "c16d4cd2efe6e57dbb5e8d71a9beb3af213b1e3d717e8b0b24f0cbdc4c645070"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.chardet
+    version: "5.1.0"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.chardet/script.module.chardet-5.1.0.zip
+    sha256: "d5010fc55a9523d86a306ae9e6a8dea0e3248fe079b9ed37280fe86110cd766a"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.defusedxml
+    version: "0.6.0+matrix.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.defusedxml/script.module.defusedxml-0.6.0+matrix.1.zip
+    sha256: "11ca2fcf2791d5192ee7e529e3015952c12b5527637c0501da8f4ad63de522cc"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.dateutil
+    version: "2.8.2"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.dateutil/script.module.dateutil-2.8.2.zip
+    sha256: "4f264a82986bcdd6880a73a894b263a7750e3e4f2b27a0f511bf82347ac5b2db"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.future
+    version: "1.0.0+matrix.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.future/script.module.future-1.0.0+matrix.1.zip
+    sha256: "609ed33eec1ecef8b301e81909f6a089ce8ec017c9c08b711ca6603185fbc81f"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.idna
+    version: "3.10.0"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.idna/script.module.idna-3.10.0.zip
+    sha256: "c4ff34dbfab2736e9214a374d331bd6f558d8b3fea8eb7902e210749509242b3"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.infotagger
+    version: "0.1.0"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.module.infotagger/script.module.infotagger-0.1.0.zip
+    sha256: "82bf72ad2e8184e4a560135d7fa2ea1f37d95a0a7524100554da527f816ca876"
+    role: dependency
+    channel: jurialmunkey-omega
+    notes: ~
+  - id: script.module.inputstreamhelper
+    version: "0.8.6"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.inputstreamhelper/script.module.inputstreamhelper-0.8.6.zip
+    sha256: "326ff6182802c7fc3967df254823c84ba39eedacae03b1349eb4acafcb231801"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.iso8601
+    version: "2.0.0"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.iso8601/script.module.iso8601-2.0.0.zip
+    sha256: "ab9641dcf00e41d02345fbca28a50624ae5e7450bb5a399895d9b1a8ca2f7775"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.jurialmunkey
+    version: "0.2.39"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.39.zip
+    sha256: "d11c9a66ed036334ae1329d42c9937ea4257682313339d207606c6473bafc72f"
+    role: dependency
+    channel: jurialmunkey-omega
+    notes: ~
+  - id: script.module.kodi-six
+    version: "0.1.3.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.kodi-six/script.module.kodi-six-0.1.3.1.zip
+    sha256: "236a7a912641805e146b605c8c29ef413d748ef3f4ddf8aa8c414717d9831383"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.pysocks
+    version: "1.7.0+matrix.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.pysocks/script.module.pysocks-1.7.0+matrix.1.zip
+    sha256: "fd043d04eecbd3f34e85a9ff35c4cdab57af8a6d6e6b90317806a0f72685c03b"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.qrcode
+    version: "6.1.0+matrix.3"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.qrcode/script.module.qrcode-6.1.0+matrix.3.zip
+    sha256: "e5c01d0ff83bdb7687c3150dcda5a01896a2281c28ffe9813f6e4763ea44f132"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.requests
+    version: "2.31.0"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.requests/script.module.requests-2.31.0.zip
+    sha256: "a5704f0fd7afb4154e1beea9b5f05a002bcd75fa581a1e5fd15ece39bf2bd38a"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.six
+    version: "1.16.0+matrix.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.six/script.module.six-1.16.0+matrix.1.zip
+    sha256: "4197f7773f75ab9f16b3c920195acbb8b8b151b4b3c8c3e14fc4876e764e3860"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.urllib3
+    version: "2.2.3"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.urllib3/script.module.urllib3-2.2.3.zip
+    sha256: "740b2d63bb50eee9fb35f01c567ec8d3588c5bbd548e2b8d280932be30d82f53"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.module.yaml
+    version: "6.0.1"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.yaml/script.module.yaml-6.0.1.zip
+    sha256: "80dabcac485c8b2746d6a6399a02cbb861671436853a8694afe645492b129c90"
+    role: dependency
+    channel: kodi-omega
+    notes: ~
+  - id: script.skinvariables
+    version: "2.3.15"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.skinvariables/script.skinvariables-2.3.15.zip
+    sha256: "6328f7badcd0d583379bbae461e40589bfe72fe6d4ef9d95584297f3bbd56441"
+    role: dependency
+    channel: jurialmunkey-omega
+    notes: ~
+  - id: script.texturemaker
+    version: "0.2.11"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.texturemaker/script.texturemaker-0.2.11.zip
+    sha256: "051bca651c467901b12fcae56ca430402427149d801fa7a7cfd1254d386a738b"
+    role: dependency
+    channel: jurialmunkey-omega
+    notes: ~
+  - id: resource.images.arctic.splash
+    version: "1.1.4"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.splash/resource.images.arctic.splash-1.1.4.zip
+    sha256: "bcdea66e006b1247e0ba8d73147782e02d27725b016a490d845c29cd6431e12c"
+    role: dependency
+    channel: jurialmunkey-repo
+    notes: ~
+  - id: resource.images.arctic.weather
+    version: "1.0.4"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/cb876b5273ca2a7943f731448d19cb7af28fd1a1/repo/zips/resource.images.arctic.weather/resource.images.arctic.weather-1.0.4.zip
+    sha256: "a7e84af8747611c8517bfb278b7610053653c95107a10307dc48ee15e6cef0c4"
+    role: dependency
+    channel: jurialmunkey-repo
+    notes: >-
+      The repository's index lists 1.0.4 but no longer holds the archive, so
+      the URL names the last commit that does.

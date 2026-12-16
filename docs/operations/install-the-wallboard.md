@@ -32,9 +32,14 @@ Wallboard. Following this from a wiped disk brings everything back.
    `ssh -i ~/.ssh/coreelec_admin_ed25519 root@<address> reboot`.
 3. If this is a reinstall, remove the old host key:
    `ssh-keygen -R wallboard-kitchen`.
-4. `uv run riar apply --room kitchen`. It delivers the dashboard address
-   and the Wallboard's other Named Values.
-5. `ssh root@wallboard-kitchen systemctl restart greetd`, so the browser
+4. Start Kodi once, so it creates its userdata; a Run refuses a Kodi with no
+   add-on database:
+   `ssh -i ~/.ssh/coreelec_admin_ed25519 wallboard@wallboard-kitchen 'systemctl --user start wallboard-kodi && sleep 30 && systemctl --user stop wallboard-kodi'`.
+5. `uv run riar apply --room kitchen`. It delivers the dashboard address and
+   the Wallboard's other Named Values, and gives Kodi the theater's skin,
+   add-ons and settings. The Run starts Kodi out of sight to compile the skin,
+   and stops it again.
+6. `ssh root@wallboard-kitchen systemctl restart greetd`, so the browser
    opens the address it was just given and the agent logs in to the broker.
 
 ## At the Wallboard, once
@@ -43,6 +48,8 @@ Wallboard. Following this from a wiped disk brings everything back.
    account, and tick "Keep me logged in".
 2. Check the screen shows the dashboard after a power cycle with no keyboard
    attached.
+3. Tap TV, sign Emby for Kodi in with the household's Emby user when it asks,
+   then choose Exit from Kodi's power menu.
 
 A fresh install has one generation, so lockout recovery can be checked only
 after the first change: reboot with the keyboard attached, pick the previous

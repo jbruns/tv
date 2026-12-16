@@ -14,19 +14,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import yaml
 
-from .conftest import ADMINISTRATOR_ENTRY, FakeDevice, document_block, write_document
-
-# What the Wallboard's `/etc/os-release` says, abridged.
-NIXOS_RELEASE = """\
-ANSI_COLOR="0;38;2;126;186;228"
-BUILD_ID="26.11.20261202.ddb397f"
-ID=nixos
-NAME=NixOS
-PRETTY_NAME="NixOS 26.11 (Zokor)"
-VERSION="26.11 (Zokor)"
-VERSION_ID="26.11"
-"""
+from .conftest import ADMINISTRATOR_ENTRY, FakeDevice, document_block
 
 PROFILE_NAME = "beelink-ser5/nixos-26.11"
 
@@ -46,6 +36,7 @@ addresses:
   addons: ~
   addon_database: ~
   addon_manifest: ~
+  kodi_unit: ~
 """
 
 DASHBOARD = "https://home.example/kitchen-wallboard/0?kiosk"
@@ -58,6 +49,7 @@ def write_nixos_profile(
     authorized_keys: str = "authorized_keys: ~\n",
     smart_playlists: str = "smart_playlists: ~\n",
     addons: str = "channels: {}\naddons: []\n",
+    documents: str = "",
 ) -> Path:
     """The Wallboard's Profile and Room Overlay, and the document it declares.
 
@@ -88,7 +80,8 @@ def write_nixos_profile(
             "shell_vars",
             "      - setting: WALLBOARD_DASHBOARD_URL\n"
             "        from_env: WALLBOARD_DASHBOARD_URL\n",
-        ),
+        )
+        + documents,
         encoding="utf-8",
     )
     room = device.config_root / "rooms" / "kitchen"
@@ -100,23 +93,6 @@ def write_nixos_profile(
     )
     device.write_env(f"WALLBOARD_DASHBOARD_URL='{DASHBOARD}'\n")
     return held
-
-
-@pytest.fixture
-def wallboard(device: FakeDevice, monkeypatch: pytest.MonkeyPatch) -> FakeDevice:
-    """The fake Device, saying what the Wallboard says about itself.
-
-    It holds none of CoreELEC's files, so a Guard that still asked about one
-    would refuse here.
-    """
-
-    monkeypatch.setenv("FAKE_DEVICE_HOSTNAME", "wallboard-kitchen")
-    write_document(device.os_release, NIXOS_RELEASE)
-    device.release.unlink()
-    device.sound_cards.unlink()
-    device.authorized_keys.unlink()
-    device.addon_manifest.unlink()
-    return device
 
 
 def test_a_nixos_device_converges_its_document_and_nothing_else(
@@ -403,24 +379,33 @@ def test_the_shipped_profile_delivers_the_agents_login(
     reconcile: Callable[..., int],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The committed Wallboard Profile and kitchen Room, applied as they are.
+    """The committed Wallboard Profile's own document, applied as it is.
 
-    Only the document's address moves, under the fake Device's root.
+    Kodi's half of the Profile is left out: applying it would fetch every
+    pinned add-on. The document's address moves under the fake Device's root.
     """
 
     held = wallboard.root / "var" / "lib" / "wallboard" / "wallboard.env"
+    shipped = SHIPPED / "shared" / PROFILE_NAME
+    profile_text = (shipped / "profile.yaml").read_text(encoding="utf-8")
+    declared = yaml.safe_load((shipped / "settings.yaml").read_text(encoding="utf-8"))
+    own = [
+        document
+        for document in declared["settings_documents"]
+        if document["document"] == "/var/lib/wallboard/wallboard.env"
+    ]
+    own[0]["document"] = str(held)
+    write_nixos_profile(wallboard)
     profile = wallboard.config_root / "shared" / PROFILE_NAME
-    profile.mkdir(parents=True)
-    for source in (SHIPPED / "shared" / PROFILE_NAME).iterdir():
-        text = source.read_text(encoding="utf-8")
-        text = text.replace("/var/lib/wallboard/wallboard.env", str(held))
-        text = text.replace("~/.ssh/coreelec_admin_ed25519", str(wallboard.identity))
-        (profile / source.name).write_text(text, encoding="utf-8")
-    room = wallboard.config_root / "rooms" / "kitchen"
-    room.mkdir(parents=True)
-    (room / "room.yaml").write_text(
-        (SHIPPED / "rooms" / "kitchen" / "room.yaml").read_text(encoding="utf-8"),
+    (profile / "profile.yaml").write_text(
+        profile_text.replace("~/.ssh/coreelec_admin_ed25519", str(wallboard.identity))
+        # No Kodi here, so no list of the add-ons it ships with.
+        .replace("/etc/kodi/addon-manifest.xml", "~")
+        .replace("/storage/.kodi/addons", str(wallboard.addons)),
         encoding="utf-8",
+    )
+    (profile / "settings.yaml").write_text(
+        yaml.safe_dump({"settings_documents": own}), encoding="utf-8"
     )
     wallboard.write_env(
         f"WALLBOARD_DASHBOARD_URL='{DASHBOARD}'\n"

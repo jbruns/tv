@@ -168,6 +168,14 @@ settings_documents:
       - setting: omdb_apikey
         from_env: OMDB_API_KEY
 
+  # Emby for Kodi Next Gen. Live TV comes from NextPVR, so Emby's own live TV
+  # sync stays off, which is also its default.
+  - document: /storage/.kodi/userdata/addon_data/plugin.service.emby-next-gen/settings.xml
+    dialect: addon_v2
+    settings:
+      - setting: LiveTVEnabled
+        value: "false"
+
   # Arctic Fuse 3's home screen. This is the first document in which half the
   # cohort is *cleared* rather than set: the hubs the appliance does not use
   # own their fields and must resolve nothing from them, because a stale value
@@ -275,12 +283,23 @@ settings_documents:
       # The PVR hub, on. Its four `Hub.1107.Disable*` section switches are
       # skin bools (`Skin.HasSetting`), which Kodi keeps apart from strings
       # and creates as false on first read. False is what the appliance
-      # wants, so they stay Unmanaged State.
+      # wants, so they stay Unmanaged State. The name and icon are stated:
+      # without them the skin shows a generic one.
       - setting: HomeSwitcher.1107.Toggle
         value: "true"
+      - setting: HomeSwitcher.1107.Name
+        value: Live TV
+      - setting: HomeSwitcher.1107.Icon
+        value: special://skin/extras/icons/livetv.png
 
+      # The add-ons hub, off: nothing in this fleet is browsed as an add-on.
       - setting: HomeSwitcher.1108.Toggle
-        value: "true"
+        unset: true
+
+      # The home hub's name. The skin's default is `$LOCALIZE[10000]`, which
+      # this Arctic Fuse shows as it is rather than as "Home".
+      - setting: HomeSwitcher.Home.Name
+        value: Home
 
       # The option tiles across the top of the home screen.
       - setting: optionstiles.01.include

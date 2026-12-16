@@ -28,9 +28,38 @@ config/shared/ugoos-am6b-plus/coreelec-21.3/
 ```
 
 The kitchen's Wallboard has its own, `config/shared/beelink-ser5/nixos-26.11/`,
-with the same six files. NixOS owns that machine and Riar owns only Kodi's
+with the same files. NixOS owns that machine and Riar owns only Kodi's
 userdata ([ADR 0027](../adr/0027-the-wallboard-is-a-device-split-between-nixos-and-riar.md)),
-so it states much of the schema as `~`; see [Stating none](#stating-none).
+so it states what NixOS owns as `~`; see [Stating none](#stating-none).
+
+### The Wallboard's Kodi is the theater's
+
+Kodi's userdata is at `/storage/.kodi` on both Devices, so the Wallboard
+Profile's files are copies of the theater's. They differ only where the
+hardware does:
+
+- audio goes to PipeWire's default output, with no passthrough, and the
+  kitchen's Room Overlay states two speakers;
+- no CEC, CoreELEC updater, timezone cache or `sshd` documents, and no lifecycle
+  gateway: NixOS owns those;
+- no mode whitelist, since the Wallboard's screen has one mode;
+- Kodi quits after 15 minutes with nothing playing;
+- the power menu offers only Exit, and the mouse is on, since the screen is a
+  touchscreen;
+- the three binary add-ons are supplied by the platform (see
+  [Add-ons](#add-ons));
+- `profile.yaml` and the Wallboard's own `.env` document.
+
+`diff -r` between the two directories is the drift check: anything it shows
+beyond this list is drift, and one of the two Profiles needs the change too.
+
+```console
+diff -r config/shared/ugoos-am6b-plus/coreelec-21.3 config/shared/beelink-ser5/nixos-26.11
+```
+
+A Kodi that has never started has no add-on database, and a Run refuses it.
+[Install the Wallboard](../operations/install-the-wallboard.md) starts Kodi
+once before the first Run.
 
 A Room Overlay lives under `config/rooms/<room>/room.yaml`: the theater's and
 the kitchen's.
@@ -93,7 +122,7 @@ to say so, and Riar then asks and writes nothing there:
 
 - `platform`: `device`, `release_contains` and `sound_card`, which are
   CoreELEC's;
-- each of the five `addresses`;
+- each of the six `addresses`;
 - `authorized_keys`, when the operating system's own declaration states who
   may log in;
 - `smart_playlists`.
@@ -105,10 +134,13 @@ deliberate none. This holds in every configuration file.
 
 An Artifact Lock that pins add-ons needs the `addons` and `addon_database`
 addresses, since an add-on is installed at one and enabled in the other.
-Without `addon_manifest`, a Run does not look for undeclared add-ons.
+Without `addon_manifest`, a Run does not look for undeclared add-ons. Pinned
+add-ons, Kodi's Settings Documents and Shortcut Nodes all need `kodi_unit`,
+the unit a Run stops while it writes them.
 
-The Wallboard's Profile states all of these as `~`, and First Contact is
-refused for it.
+The Wallboard's Profile states `timezone_cache`, `sshd_conf`, the CoreELEC
+`platform` keys and `authorized_keys` as `~`, and First Contact is refused
+for it.
 
 ## `profile.yaml`
 
@@ -176,11 +208,18 @@ addresses:
   addons: /storage/.kodi/addons
   addon_database: /storage/.kodi/userdata/Database/Addons33.db
   addon_manifest: /usr/share/kodi/system/addon-manifest.xml
+  kodi_unit: kodi.service
 ```
 
 The address changes with a platform version; the meaning stays in code. The
 add-on database filename carries Kodi's schema version, so it belongs here
 rather than in Riar.
+
+`kodi_unit` is the one address that is not a path: the systemd unit that runs
+Kodi. The theater's is the system's `kodi.service`. The Wallboard's is
+`wallboard-kodi.service`, which belongs to the `wallboard` user Riar connects
+as. Riar runs `systemctl --user` whenever it connects as a user other than
+root, since then every unit it touches is that user's.
 
 ### Transport and authorized keys
 
@@ -474,6 +513,12 @@ database while Kodi is stopped. See
 this version is pinned when there is something to explain; otherwise it is
 `~`.
 
+An add-on the platform supplies states `version`, `url`, `sha256` and
+`channel` as `~`. The Wallboard's NixOS declaration builds its binary add-ons
+with Kodi, into the Nix store, where Riar never writes. Riar only enables
+such an add-on, while Kodi is stopped, and Update Proposals ignore it. A record
+stating some of `version`, `url` and `sha256` but not all is an error.
+
 `channel` names an entry in the top-level `channels:` map, or is `~` when no
 index publishes the add-on; `notes` then says why. Each channel declares
 exactly one of `addons_xml`, the URL of a Kodi repository index (plain or
@@ -561,10 +606,13 @@ acceptance items in its body before merging.
 A Run takes each Effect once, no matter how many Changes need it.
 
 - **Kodi restart Effect.** Settings Documents, Shortcut Nodes and add-on
-  Changes stop and start `kodi.service` as needed. Kodi rewrites many
+  Changes stop and start the `kodi_unit` as needed. Kodi rewrites many
   Settings Documents from memory on exit, so the stop is part of the Resource
   Type rather than an optional declaration
   ([ADR 0013](../adr/0013-a-settings-document-always-takes-the-kodi-stop.md)).
+  A Run that found Kodi stopped stops it again once the skin has compiled, so
+  the Wallboard's Kodi is left as it was. Stopping Kodi while it is in front of
+  the Wallboard brings the dashboard back.
 - **View rebuild Effect.** The skin view-types JSON declares `compiles_to`:
 
   ```yaml

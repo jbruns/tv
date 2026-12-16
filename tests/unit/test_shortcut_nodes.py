@@ -557,7 +557,8 @@ def test_the_shipped_profile_rebuilds_the_generator_include() -> None:
     assert profile["rebuild"] == {
         "trigger": {"document": skin, "setting": HASH},
         "compiles_to": "/storage/.kodi/addons/skin.arctic.fuse.3/1080i/"
-        "script-skinvariables-generator-includes-.xml",
+        "script-skinvariables-generator-includes--kodiprofile-"
+        "8c34d337b002490eda7727171fcb9dbf.xml",
     }
     assert any(
         document["document"] == skin and document["dialect"] == "skin"

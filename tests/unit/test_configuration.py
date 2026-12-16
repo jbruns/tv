@@ -93,7 +93,13 @@ def test_the_room_overlay_names_the_device_and_the_profile(
     assert "ugoos-am6b-plus/coreelec-21.3" in out
 
 
+@pytest.mark.parametrize(
+    ("room", "hostname"),
+    [("theater", "ugoos-theater"), ("kitchen", "wallboard-kitchen")],
+)
 def test_the_shipped_configuration_is_readable(
+    room: str,
+    hostname: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -122,6 +128,11 @@ def test_the_shipped_configuration_is_readable(
                 "MDBLIST_API_KEY",
                 "OMDB_API_KEY",
                 "KODI_WEB_PASSWORD",
+                "WALLBOARD_DASHBOARD_URL",
+                "WALLBOARD_MQTT_SERVER",
+                "WALLBOARD_MQTT_PORT",
+                "WALLBOARD_MQTT_USER",
+                "WALLBOARD_MQTT_PASSWORD",
             )
         )
         + f"COREELEC_LIFECYCLE_PUBLIC_KEY='{LIFECYCLE_KEY}'\n",
@@ -140,7 +151,7 @@ def test_the_shipped_configuration_is_readable(
             [
                 "plan",
                 "--room",
-                "theater",
+                room,
                 "--config-root",
                 str(config_root),
                 "--env-file",
@@ -153,7 +164,7 @@ def test_the_shipped_configuration_is_readable(
     # The shipped Profile and Room Overlay parse; the Run gets as far as the
     # Device, which no CI runner can reach.
     err = capsys.readouterr().err
-    assert "ugoos-theater" in err
+    assert hostname in err
     assert "ssh" in err
 
 

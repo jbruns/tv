@@ -6,4 +6,17 @@ room: kitchen
 hostname: wallboard-kitchen
 profile: beelink-ser5/nixos-26.11
 
-settings_documents: []
+# Room-scoped Kodi settings, merged into the Profile's guisettings.xml as the
+# theater's are: these describe the kitchen's speakers, not the class of
+# Device.
+settings_documents:
+  - document: /storage/.kodi/userdata/guisettings.xml
+    dialect: guisettings
+    settings:
+      # Two powered speakers on the USB DAC. Nothing decodes a bitstream.
+      - setting: audiooutput.passthrough
+        value: "false"
+      # 2.0. `1` is AE_CH_LAYOUT_2_0 in the fixed table in Kodi's own
+      # settings.xml, like the theater's 7.1.
+      - setting: audiooutput.channels
+        value: "1"
