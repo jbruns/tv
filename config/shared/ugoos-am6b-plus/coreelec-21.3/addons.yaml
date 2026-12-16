@@ -142,9 +142,9 @@ addons:
       against this skin version, and the view include the skin compiles is
       derived from them. A bump re-reads both and is reviewed with them.
   - id: weather.ha
-    version: "0.0.6.6"
-    url: https://codeload.github.com/Eugeniusz-Gienek/kodi_weather_ha/zip/refs/tags/0.0.6.6
-    sha256: "2978014d258c01e3b5ce73d2a8a73bb3e7d29e64b4d36ae35a355d5665760ae5"
+    version: "0.0.7.0"
+    url: https://codeload.github.com/Eugeniusz-Gienek/kodi_weather_ha/zip/refs/tags/0.0.7.0
+    sha256: "751104984935cd2cc7023038b1c637d5d19c9bda00bd2a97ff27a51c9f17a6b3"
     role: chosen
     channel: weather-ha
     notes: >-
