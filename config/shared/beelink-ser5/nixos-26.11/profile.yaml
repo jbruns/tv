@@ -1,34 +1,47 @@
 # Riar-owned Desired State for the kitchen's Wallboard: a Beelink SER5 running
 # NixOS 26.11.
 #
-# NixOS owns the machine and Riar owns Kodi's userdata (ADR 0027). Until Kodi
-# arrives, this Profile delivers the Named Values the machine's own services
-# read, and nothing else. Every key a Profile has is stated here; `~` says
-# this platform has no such thing, so Riar asks and writes nothing there.
+# NixOS owns the machine and Riar owns Kodi's userdata (ADR 0027). Kodi's
+# userdata is at /storage/.kodi, the theater's address, so this Profile's
+# other files are the theater Profile's, byte for byte, except where the
+# hardware differs; `diff -r` between the two directories shows each
+# difference (docs/reference/profile.md). Every key a Profile has is stated
+# here; `~` says this platform has no such thing, so Riar asks and writes
+# nothing there.
 
 profile: beelink-ser5/nixos-26.11
 
 platform:
   id: nixos
   version: "26.11"
-  # CoreELEC's own identity file, release line and Amlogic sound card.
+  # CoreELEC's own identity file and release line. Kodi plays to PipeWire's
+  # default output, not to a card it names, so there is no sound card to
+  # assert either.
   device: ~
   release_contains: ~
   sound_card: ~
 
-constants: {}
+# Kodi's timezone setting takes this. NixOS states the operating system's,
+# the same zone, in nixos/wallboard-kitchen/configuration.nix.
+constants:
+  timezone: America/Los_Angeles
 
-# NixOS states the timezone and sshd itself. There are no Kodi add-ons yet.
+# NixOS states the timezone and sshd itself.
 addresses:
   timezone_cache: ~
   sshd_conf: ~
-  addons: ~
-  addon_database: ~
-  addon_manifest: ~
+  addons: /storage/.kodi/addons
+  addon_database: /storage/.kodi/userdata/Database/Addons33.db
+  # Kodi's own list of the add-ons it ships with, which NixOS publishes
+  # here from Kodi's build in the Nix store.
+  addon_manifest: /etc/kodi/addon-manifest.xml
+  # The session user's unit, started only while the Wallboard is a
+  # television. A Run that finds it stopped leaves it stopped.
+  kodi_unit: wallboard-kodi.service
 
-# Riar connects as the user that owns the session and, later, Kodi, so it
-# writes their files as their owner (ADR 0027). The identity is the one the
-# Devices share.
+# Riar connects as the user that owns the session and Kodi, so it writes
+# their files as their owner and their units are its own (ADR 0027). The
+# identity is the one the Devices share.
 transport:
   user: wallboard
   port: 22

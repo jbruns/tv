@@ -32,6 +32,7 @@ from .config import (
     Platform,
     SettingsDocument,
     ShortcutRebuild,
+    SuppliedAddon,
 )
 from .device import Device, DeviceError
 from .playlist import render
@@ -57,14 +58,15 @@ ZONEINFO = "/usr/share/zoneinfo"
 
 # The unit a Settings Document disturbs. Kodi owns most of them; a document
 # that is not Kodi's names the unit that reads it here. A Profile does not
-# declare this and could not be trusted with it (ADR 0013): a document that
-# could state its unit could omit it, and an omitted unit is the one mistake
-# nothing catches — the write lands, the document converges, verification
-# passes, and the Device keeps yesterday's zone with nothing to notice.
+# declare this per document and could not be trusted with it (ADR 0013): a
+# document that could state its unit could omit it, and an omitted unit is
+# the one mistake nothing catches — the write lands, the document converges,
+# verification passes, and the Device keeps yesterday's zone with nothing to
+# notice.
 #
-# Which document that is, though, is the Profile's. Riar knows the
-# meaning of an address; the Profile holds the address itself (ADR 0018).
-KODI_SERVICE = "kodi.service"
+# Which document that is, though, is the Profile's, and so is the name of
+# Kodi's unit. Riar knows the meaning of an address; the Profile holds the
+# address itself (ADR 0018).
 
 # `sshd.conf` is CoreELEC's own document, read by `sshd.service` as an
 # `EnvironmentFile`. Its Effect is not the stop-and-start above: a stop would
@@ -202,28 +204,35 @@ class AddonChange:
     add-on's version (ADR 0017).
     """
 
-    addon: AddonArtifact
+    addon: AddonArtifact | SuppliedAddon
     directory: str
     action: str
     observed: str | None
     enabled: bool | None
+    effect: str | None
     divergent_files: tuple[str, ...] = ()
-    effect: str | None = KODI_SERVICE
 
     @property
     def address(self) -> str:
+        """The add-on's tree, or its id where the platform keeps the tree."""
+
+        if isinstance(self.addon, SuppliedAddon):
+            return self.addon.id
         return self.directory
 
     @property
     def ships(self) -> bool:
         """Whether this Change fetches and replaces the tree, or only enables."""
 
+        if isinstance(self.addon, SuppliedAddon):
+            return False
         return self.observed != self.addon.version or bool(self.divergent_files)
 
     def report(self) -> Iterator[str]:
-        yield f"{self.action} {self.directory}"
-        observed = "(absent)" if self.observed is None else self.observed
-        yield f"version: {observed} -> {self.addon.version}"
+        yield f"{self.action} {self.address}"
+        if isinstance(self.addon, AddonArtifact):
+            observed = "(absent)" if self.observed is None else self.observed
+            yield f"version: {observed} -> {self.addon.version}"
         for path in self.divergent_files:
             yield f"patched file: {path} is not the bytes the Artifact Lock records"
         if self.enabled is not True:
@@ -349,7 +358,7 @@ def _effect(addresses: Addresses, declared: SettingsDocument) -> str | None:
     """The unit a Change to `declared` disturbs, or None when no service reads it."""
 
     if declared.dialect in kodi_settings.KODI_DIALECTS:
-        return KODI_SERVICE
+        return _kodi_unit(addresses)
     if declared.document == addresses.timezone_cache:
         return TZ_DATA_SERVICE
     return None
@@ -480,6 +489,18 @@ ENABLE_ADDON = (
 NO_ROW = ""
 
 
+def _kodi_unit(addresses: Addresses) -> str:
+    """Kodi's unit, which the loader requires of a Profile declaring Kodi's files.
+
+    The check is the loader's, before Device contact. This only tells the
+    type checker so.
+    """
+
+    if addresses.kodi_unit is None:
+        raise ConfigError("the Profile declares Kodi's files and states no kodi_unit")
+    return addresses.kodi_unit
+
+
 def _addon_database(addresses: Addresses) -> str:
     """Kodi's add-on database, which the loader requires of a Lock that pins.
 
@@ -527,13 +548,19 @@ def _observe_addon(
     if version == addon.version:
         divergent = _divergent_files(device, directory, addon)
 
+    return version, _observe_enabled(device, addresses, addon.id), tuple(divergent)
+
+
+def _observe_enabled(
+    device: Device, addresses: Addresses, addon_id: str
+) -> bool | None:
+    """What the `installed` table holds for one add-on, None for no row."""
+
     held = device.sqlite(
         _addon_database(addresses),
-        f"SELECT enabled FROM installed WHERE addonID='{addon.id}';",
+        f"SELECT enabled FROM installed WHERE addonID='{addon_id}';",
     ).strip()
-    if held == NO_ROW:
-        return version, None, tuple(divergent)
-    return version, held == "1", tuple(divergent)
+    return None if held == NO_ROW else held == "1"
 
 
 def _divergent_files(device: Device, directory: str, addon: AddonArtifact) -> list[str]:
@@ -572,7 +599,25 @@ def _plan_addons(device: Device, desired: DesiredState, changes: list[Change]) -
                 action="create" if version is None else "update",
                 observed=version,
                 enabled=enabled,
+                effect=_kodi_unit(desired.addresses),
                 divergent_files=divergent,
+            )
+        )
+
+    # The platform keeps these trees and owns their versions, so the row is
+    # the whole of the Observation, and enabling it the whole of the Change.
+    for supplied in desired.supplied_addons:
+        enabled = _observe_enabled(device, desired.addresses, supplied.id)
+        if enabled is True:
+            continue
+        changes.append(
+            AddonChange(
+                addon=supplied,
+                directory=f"{desired.addresses.addons}/{supplied.id}",
+                action="enable",
+                observed=None,
+                enabled=enabled,
+                effect=_kodi_unit(desired.addresses),
             )
         )
 
@@ -674,7 +719,7 @@ def _plan(device: Device, desired: DesiredState) -> list[Change]:
             node.document,
             shortcut.render(node),
             mode="0600",
-            effect=KODI_SERVICE,
+            effect=_kodi_unit(desired.addresses),
         )
         if change is not None:
             changes.append(change)
@@ -886,7 +931,7 @@ def _install(
 
     addon = change.addon
     tree = prepared.get(addon.id)
-    if tree is not None:
+    if tree is not None and isinstance(addon, AddonArtifact):
         print(f"shipping {addon.id} {addon.version}", file=out)
         device.replace_directory(change.directory, tree)
     device.sqlite(
@@ -912,6 +957,8 @@ def _prepare(changes: list[Change], out: TextIO) -> dict[str, bytes]:
         if not isinstance(change, AddonChange) or not change.ships:
             continue
         addon = change.addon
+        if not isinstance(addon, AddonArtifact):
+            continue
         print(f"fetching {addon.id} {addon.version}", file=out)
         prepared[addon.id] = artifact.prepare(
             addon.url, addon.sha256, addon.id, addon.version, addon.patches
@@ -924,6 +971,12 @@ def _apply(
 ) -> None:
     prepared = _prepare(changes, out)
     units = sorted({change.effect for change in changes if change.effect is not None})
+    # Kodi on the Wallboard runs only while someone watches, and a Run that
+    # started it there would hold the screen's GPU and a tuner for nobody.
+    # The Run starts it anyway, because the skin compiles only as Kodi loads,
+    # and stops it again once that is done (ADR 0027).
+    kodi = desired.addresses.kodi_unit
+    found_stopped = kodi in units and not device.service_is_active(kodi)
     for unit in units:
         print(f"stopping {unit}", file=out)
         device.stop_service(unit)
@@ -1013,6 +1066,16 @@ def _apply(
             _verify_timezone(device, desired.addresses, changes, out)
         for compiled, stale in armed:
             _await_rebuild(device, compiled, stale, out)
+
+    if found_stopped and kodi is not None:
+        print(f"stopping {kodi} again, as the Run found it", file=out)
+        try:
+            device.stop_service(kodi)
+        except DeviceError as error:
+            if failure is None:
+                failure = error
+            else:
+                print(f"error: {error}", file=out)
 
     if failure is not None:
         raise failure
@@ -1214,13 +1277,14 @@ def survey(desired: DesiredState, *, out: TextIO) -> None:
     """
 
     device, desired = _open(desired, out)
-    if device.service_is_active(KODI_SERVICE):
+    kodi = desired.addresses.kodi_unit
+    if kodi is not None and device.service_is_active(kodi):
         raise DeviceError(
-            f"{KODI_SERVICE} is active on {desired.hostname}: Kodi rewrites its "
+            f"{kodi} is active on {desired.hostname}: Kodi rewrites its "
             "Settings Documents from memory when it exits, so what a survey "
             "read now could be overwritten. Stop Kodi and keep it stopped — "
-            "`systemctl stop kodi`, and whatever else starts it again — then "
-            "survey again"
+            f"`systemctl{'' if desired.transport.user == 'root' else ' --user'} "
+            f"stop {kodi}`, and whatever else starts it again — then survey again"
         )
 
     findings = set(_undeclared_entries(device, desired))

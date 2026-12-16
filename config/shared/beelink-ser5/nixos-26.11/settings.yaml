@@ -1,5 +1,356 @@
-# The Settings Documents this Profile owns addresses in.
+# Kodi settings, grouped by the Settings Document that holds them. A Settings
+# Document is shared: everything not declared here is Unmanaged State and is
+# preserved. Each document declares how it is serialised; the dialect is
+# declared and never sniffed, so a corrupt or truncated document fails naming
+# itself instead of reading as a plausible other shape.
+#
+# Adding a setting is an entry here and no code change. On a provisioned
+# Device a declared address must not plan as `create`: a typo'd id would
+# otherwise write a node Kodi ignores and still verify as converged.
+#
+# A setting states exactly one of `value`, `from_env` and `unset`. `from_env`
+# names a key in the shared .env file, which is where a value this committed
+# file may not carry lives (ADR 0014); the value is read before any Device
+# contact and is never printed. `unset: true` is a Cleared Address: the Device
+# must resolve no value at all from it.
+#
+# Applying any of these restarts Kodi, because Kodi rewrites a Settings
+# Document from memory when it exits and would otherwise discard the write.
+# The stop belongs to the Resource Type and is never declared here
+# (ADR 0013).
 settings_documents:
+  - document: /storage/.kodi/userdata/guisettings.xml
+    dialect: guisettings
+    settings:
+      # Region and input.
+      - setting: locale.language
+        value: resource.language.en_us
+      - setting: locale.country
+        value: USA (12h)
+      - setting: locale.keyboardlayouts
+        value: English QWERTY
+      - setting: locale.timezonecountry
+        value: United States
+      - setting: locale.timezone
+        from_profile: timezone
+      # Nothing installs unattended, and now nothing looks either. `1` is
+      # AUTO_UPDATES_NOTIFY, which still polls all three repositories on a
+      # timer; `general.addonnotifications` is false, so that work produces
+      # an answer nobody sees. `2` is AUTO_UPDATES_NEVER, which is the only
+      # mode that stops the timer. The Artifact Lock is the supply chain now.
+      #
+      # The cost is that "an update is available" leaves the UI, which is
+      # what makes the update proposer in ADR 0017 load-bearing.
+      - setting: general.addonupdates
+        value: "2"
+      # The Wallboard's screen is a touchscreen, and Kodi takes touch as a
+      # mouse.
+      - setting: input.enablemouse
+        value: "true"
+      # File lists: a ten-foot interface, not a file manager.
+      - setting: filelists.showaddsourcebuttons
+        value: "false"
+      - setting: filelists.showextensions
+        value: "false"
+      - setting: filelists.showparentdiritems
+        value: "false"
+      # Video library presentation.
+      - setting: videolibrary.flattentvshows
+        value: "1"
+      - setting: videolibrary.ignorevideoextras
+        value: "true"
+      - setting: videolibrary.ignorevideoversions
+        value: "true"
+      - setting: videolibrary.showallitems
+        value: "false"
+      - setting: videolibrary.tvshowsselectfirstunwatcheditem
+        value: "1"
+      # Playback follows the source frame rate and the display's clock.
+      - setting: videoplayer.adjustrefreshrate
+        value: "2"
+      - setting: videoplayer.usedisplayasclock
+        value: "false"
+      # Audio goes to PipeWire's default output, which the Wallboard's NixOS
+      # declaration makes the USB speakers. Decoded only: there is nothing
+      # to pass a bitstream to. Kodi keeps the device's display name after
+      # the bar, and rewrites a value without it.
+      - setting: audiooutput.audiodevice
+        value: PIPEWIRE:Default|Default Output Device (PIPEWIRE)
+      # These name add-ons declared in the Artifact Lock. An add-on that is
+      # missing shows up as a setting Kodi discards, which Device acceptance
+      # catches.
+      - setting: lookandfeel.skin
+        value: skin.arctic.fuse.3
+      - setting: lookandfeel.soundskin
+        value: resource.uisounds.fromashes
+      # Weather is always configured on this fleet, so the weather add-on is
+      # unconditional Desired State.
+      - setting: weather.addon
+        value: weather.ha
+      # Home Assistant's Kodi integration reaches the Device over JSON-RPC,
+      # which the web server carries. Plain HTTP, authenticated, on a trusted
+      # home network (ADR 0007).
+      - setting: services.webserver
+        value: "true"
+      - setting: services.webserverauthentication
+        value: "true"
+      - setting: services.webserverusername
+        value: homeassistant
+      - setting: services.webserverpassword
+        from_env: KODI_WEB_PASSWORD
+      - setting: services.webserverport
+        value: "8080"
+      - setting: services.webserverssl
+        value: "false"
+      # The EventServer is off. Nothing consumes it: the view rebuild uses the
+      # skin's own trigger (ADR 0015), and Home Assistant speaks JSON-RPC. It listened on localhost
+      # only, so nothing off the Device could ever have been using it.
+      - setting: services.esallinterfaces
+        value: "false"
+      - setting: services.esenabled
+        value: "false"
+      # Follow the output mode sway sets.
+      - setting: videoscreen.screenmode
+        value: DESKTOP
+      # WS-Discovery (SMB share browsing) is off on the Device in service.
+      - setting: services.wsdiscovery
+        value: "false"
+      # Kodi quits after 15 minutes with nothing playing, so it never holds
+      # the screen in TV for nobody, and the dashboard comes back. Quit is
+      # the only shutdown function this user is allowed.
+      - setting: powermanagement.shutdowntime
+        value: "15"
+      - setting: powermanagement.shutdownstate
+        value: "0"
+  # The Home Assistant weather add-on. Its settings definition carries no
+  # version attribute, so Kodi loads and writes this document in the old flat
+  # form: the value is an attribute, not element text.
+  #
+  # ha_server and ha_key name their values in .env rather than holding them.
+  # The token is a credential; the endpoint sits beside it behind the same
+  # boundary (ADR 0014).
+  - document: /storage/.kodi/userdata/addon_data/weather.ha/settings.xml
+    dialect: addon_v1
+    settings:
+      - setting: ha_server
+        from_env: HOME_ASSISTANT_URL
+      - setting: ha_key
+        from_env: HOME_ASSISTANT_TOKEN
+      - setting: ha_weather_forecast_entity_id
+        value: weather.openweathermap
+      - setting: ha_sun_entity_id
+        value: sun.sun
+
+  # The NextPVR client's first instance. Kodi 21 has no pvrmanager.enabled
+  # setting: the PVR manager starts from an enabled client instance, so this
+  # document carries the enable.
+  #
+  # host and pin name their values, for the same reason as weather.ha's two.
+  - document: /storage/.kodi/userdata/addon_data/pvr.nextpvr/instance-settings-1.xml
+    dialect: addon_v2
+    settings:
+      - setting: host
+        from_env: NEXTPVR_HOST
+      - setting: hostprotocol
+        value: https
+      - setting: port
+        value: "443"
+      - setting: pin
+        from_env: NEXTPVR_PIN
+      - setting: kodi_addon_instance_enabled
+        value: "true"
+      - setting: kodi_addon_instance_name
+        value: NextPVR
+
+  # TMDb Helper's metadata provider credentials. Both name their values, so
+  # this whole document is named and none of it is held here.
+  - document: /storage/.kodi/userdata/addon_data/plugin.video.themoviedb.helper/settings.xml
+    dialect: addon_v2
+    settings:
+      - setting: mdblist_apikey
+        from_env: MDBLIST_API_KEY
+      - setting: omdb_apikey
+        from_env: OMDB_API_KEY
+
+  # Emby for Kodi Next Gen. Live TV comes from NextPVR, so Emby's own live TV
+  # sync stays off, which is also its default.
+  - document: /storage/.kodi/userdata/addon_data/plugin.service.emby-next-gen/settings.xml
+    dialect: addon_v2
+    settings:
+      - setting: LiveTVEnabled
+        value: "false"
+
+  # Arctic Fuse 3's home screen. This is the first document in which half the
+  # cohort is *cleared* rather than set: the hubs the appliance does not use
+  # own their fields and must resolve nothing from them, because a stale value
+  # from an earlier profile still aims a tile somewhere.
+  #
+  # A cleared setting states `unset: true`. It is not `value: ""` — Kodi
+  # cannot hold an empty string, an empty node reads back as no value, and a
+  # Profile comparing "" against that would plan a Change on every Run
+  # forever.
+  #
+  # A Cleared Address converges when the Device resolves no value. For the skin
+  # dialect Riar writes an empty typed node when it must change a
+  # value, and it leaves already-clear addresses alone.
+  #
+  # `HomeSwitcher.1107.Toggle` and `optionstiles.03.include` are plain
+  # literals because NextPVR and weather are always part of this fleet.
+  #
+  # The dialect is `skin`, not `addon_v2`: Kodi core reads this file and drops
+  # every node not typed `string`, so each node is written typed.
+  - document: /storage/.kodi/userdata/addon_data/skin.arctic.fuse.3/settings.xml
+    dialect: skin
+    settings:
+      # The TV Shows hub. The skin builds `ActivateWindow(target, path,
+      # return)` only when the target is set; with an empty target it runs the
+      # path as a bare builtin, so the hub owns both.
+      - setting: HomeSwitcher.1101.Name
+        value: TV Shows
+      - setting: HomeSwitcher.1101.Toggle
+        value: "true"
+      - setting: HomeSwitcher.1101.Icon
+        value: special://skin/extras/icons/tv.png
+      - setting: HomeSwitcher.1101.Mode
+        value: Standard
+      - setting: HomeSwitcher.1101.Spotlight.Label
+        value: Random TV Shows
+      - setting: HomeSwitcher.1101.Spotlight.Path
+        value: special://skin/extras/playlists/RandomTvShows.xsp
+      - setting: HomeSwitcher.1101.Spotlight.Target
+        value: videos
+      - setting: HomeSwitcher.1101.Shortcut.Path
+        value: videodb://tvshows/titles/
+      - setting: HomeSwitcher.1101.Shortcut.Target
+        value: videos
+
+      # The Movies hub: the same nine fields, movie values.
+      - setting: HomeSwitcher.1102.Name
+        value: Movies
+      - setting: HomeSwitcher.1102.Toggle
+        value: "true"
+      - setting: HomeSwitcher.1102.Icon
+        value: special://skin/extras/icons/film.png
+      - setting: HomeSwitcher.1102.Mode
+        value: Standard
+      - setting: HomeSwitcher.1102.Spotlight.Label
+        value: Random Movies
+      - setting: HomeSwitcher.1102.Spotlight.Path
+        value: special://skin/extras/playlists/RandomMovies.xsp
+      - setting: HomeSwitcher.1102.Spotlight.Target
+        value: videos
+      - setting: HomeSwitcher.1102.Shortcut.Path
+        value: videodb://movies/titles/
+      - setting: HomeSwitcher.1102.Shortcut.Target
+        value: videos
+
+      # The Plex hub. Its shortcut is a bare builtin, so it owns no target,
+      # and it has no spotlight: all four are cleared rather than left alone,
+      # because a value in any of them aims the hub elsewhere.
+      - setting: HomeSwitcher.1103.Name
+        value: Plex
+      - setting: HomeSwitcher.1103.Toggle
+        value: "true"
+      - setting: HomeSwitcher.1103.Icon
+        value: special://home/addons/script.plexmod/icon2.png
+      - setting: HomeSwitcher.1103.Shortcut.Path
+        value: RunAddon(script.plexmod)
+      - setting: HomeSwitcher.1103.Shortcut.Target
+        unset: true
+      - setting: HomeSwitcher.1103.Spotlight.Label
+        unset: true
+      - setting: HomeSwitcher.1103.Spotlight.Path
+        unset: true
+      - setting: HomeSwitcher.1103.Spotlight.Target
+        unset: true
+
+      # The 1104 hub is disabled: the six fields that decide whether it
+      # renders and where it would go are cleared. The hub stays gone because
+      # it resolves nothing, not because anything is deleted.
+      #
+      # `Name`, `Mode` and `Icon` are Contested Addresses: Arctic Fuse writes
+      # them on every skin load. They are inert while `Toggle` is empty, so
+      # they stay Unmanaged State.
+      - setting: HomeSwitcher.1104.Toggle
+        unset: true
+      - setting: HomeSwitcher.1104.Shortcut.Path
+        unset: true
+      - setting: HomeSwitcher.1104.Shortcut.Target
+        unset: true
+      - setting: HomeSwitcher.1104.Spotlight.Label
+        unset: true
+      - setting: HomeSwitcher.1104.Spotlight.Path
+        unset: true
+      - setting: HomeSwitcher.1104.Spotlight.Target
+        unset: true
+
+      # The PVR hub, on. Its four `Hub.1107.Disable*` section switches are
+      # skin bools (`Skin.HasSetting`), which Kodi keeps apart from strings
+      # and creates as false on first read. False is what the appliance
+      # wants, so they stay Unmanaged State. The name and icon are stated:
+      # without them the skin shows a generic one.
+      - setting: HomeSwitcher.1107.Toggle
+        value: "true"
+      - setting: HomeSwitcher.1107.Name
+        value: Live TV
+      - setting: HomeSwitcher.1107.Icon
+        value: special://skin/extras/icons/livetv.png
+
+      # The add-ons hub, off: nothing in this fleet is browsed as an add-on.
+      - setting: HomeSwitcher.1108.Toggle
+        unset: true
+
+      # The home hub's name. The skin's default is `$LOCALIZE[10000]`, which
+      # this Arctic Fuse shows as it is rather than as "Home".
+      - setting: HomeSwitcher.Home.Name
+        value: Home
+
+      # The option tiles across the top of the home screen.
+      - setting: optionstiles.01.include
+        value: NowPlaying
+      - setting: optionstiles.02.include
+        value: Settings
+      - setting: optionstiles.04.include
+        value: SystemInfo
+
+      # The weather tile owns all three of its fields: a stale path or target
+      # from an earlier profile would still aim the tile somewhere else.
+      - setting: optionstiles.03.include
+        value: Weather
+      - setting: optionstiles.03.path
+        unset: true
+      - setting: optionstiles.03.target
+        unset: true
+
+  # Arctic Fuse's season and episode view types. `script.skinvariables` holds
+  # them as JSON rather than XML, so the document declares the `json` dialect
+  # and each address is a dotted path into it. Everything else in the file is
+  # Unmanaged State: the add-on rewrites the whole document on every build,
+  # merging the skin's own defaults *under* what it finds, so these two keys
+  # win that merge and owning the rest would drift the moment Arctic Fuse adds
+  # a content type.
+  #
+  # 583 and 584 are Kodi view ids. They are declared as literals rather than
+  # as anything this file claims to decode. They are specific to the skin
+  # version: 3.3.2 renumbered its list views (FlixArt moved from 509 to 583,
+  # FlixArt 2 from 549 to 584). script.skinvariables resets an id a content
+  # type doesn't allow back to the skin's default, and a stale id shows up as
+  # a Run that "still differs" after the rebuild.
+  #
+  # `compiles_to` names the include the add-on builds from this document. It
+  # is stale the moment the source changes and nothing else rebuilds it, so
+  # the Run writes the skin's own trigger stub over it and lets the Kodi
+  # restart it was taking anyway fire the rebuild (ADR 0015). No JSON-RPC, no
+  # EventServer.
+  - document: /storage/.kodi/userdata/addon_data/script.skinvariables/skin.arctic.fuse.3-viewtypes.json
+    dialect: json
+    compiles_to: /storage/.kodi/addons/skin.arctic.fuse.3/1080i/script-skinviewtypes-includes.xml
+    settings:
+      - setting: library.seasons
+        value: "583"
+      - setting: library.episodes
+        value: "584"
+
   # Named Values the Wallboard's own services read: the browser opens the
   # dashboard's address, and the agent's unit loads the document as its
   # environment, where LNXlink looks for its MQTT login.

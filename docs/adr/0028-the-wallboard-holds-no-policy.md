@@ -19,6 +19,7 @@ nothing about when.**
 | Browser address | The page the browser shows. Setting it closes any free browsing. |
 | Showing | Browser or TV. |
 | Keyboard | The on-screen keyboard shown or hidden. |
+| Appearance | Light or Dark: the Bar, and the pages that follow the browser's colour scheme. Dark until Home Assistant sets it. |
 
 It reports the screen's state, Showing, and the time since the last touch.
 
@@ -56,6 +57,7 @@ about the dashboard and the room.
 | Pausing and leaving TV after a long absence | The slideshow after a timeout |
 | A signal that the Wallboard is Viewing | The camera page on a doorbell, then back to TV |
 | The kitchen Remote's key router and Power | Timers keeping the screen awake |
+| | Appearance by time of day |
 
 The dashboard repository's rules must not turn the screen off while Viewing.
 The long-absence rule takes the room's presence sensor as an input, as the

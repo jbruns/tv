@@ -275,13 +275,24 @@ class Device:
             f" sqlite3 -batch {quoted} {shlex.quote(statements)}",
         )
 
+    def _systemctl(self, *arguments: str) -> str:
+        """A `systemctl` command for the units of the user Riar connects as.
+
+        Connected as root, those are the system's, as on CoreELEC. Connected
+        as anyone else, every unit Riar touches is that user's own, as on the
+        Wallboard, where Kodi is the session user's (ADR 0027).
+        """
+
+        scope = () if self.transport.user == "root" else ("--user",)
+        return shlex.join(("systemctl", *scope, *arguments))
+
     def stop_service(self, unit: str) -> None:
         """Takes a service Effect. The Run takes it once, not once per Change."""
 
-        self._checked(f"stopping {unit}", f"systemctl stop {shlex.quote(unit)}")
+        self._checked(f"stopping {unit}", self._systemctl("stop", unit))
 
     def start_service(self, unit: str) -> None:
-        self._checked(f"starting {unit}", f"systemctl start {shlex.quote(unit)}")
+        self._checked(f"starting {unit}", self._systemctl("start", unit))
 
     def restart_service_expecting_loss(self, unit: str) -> None:
         """Restarts a unit whose restart takes this connection with it.
@@ -294,7 +305,7 @@ class Device:
         left to look like a Device that never came back.
         """
 
-        completed = self._run(f"systemctl restart {shlex.quote(unit)}")
+        completed = self._run(self._systemctl("restart", unit))
         if completed.returncode not in (0, TRANSPORT_FAILURE):
             raise DeviceError(
                 f"restarting {unit} on {self.hostname} failed: "
@@ -304,10 +315,7 @@ class Device:
     def service_is_active(self, unit: str) -> bool:
         """Whether the unit is running, over a connection made just now."""
 
-        return (
-            self._run(f"systemctl is-active --quiet {shlex.quote(unit)}").returncode
-            == 0
-        )
+        return self._run(self._systemctl("is-active", "--quiet", unit)).returncode == 0
 
     def install_administrator_key(self, path: str, entry: str) -> None:
         """First Contact: puts the administrator key on a Device with no key.

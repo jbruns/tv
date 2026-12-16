@@ -363,4 +363,4 @@ def test_it_writes_nothing_and_two_runs_read_identically(
     assert len(findings(first)) == 6
     assert first.splitlines()[-1] == "survey: 6 findings"
     assert snapshot(stopped.root) == before
-    assert all(effect.startswith("is-active") for effect in stopped.effects)
+    assert stopped.effects == []

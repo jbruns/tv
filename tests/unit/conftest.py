@@ -125,11 +125,17 @@ if [ "$1" = "start" ] && [ "$2" = "tz-data.service" ] \\
   fi
 fi
 # Every unit reads as active unless a test stops Kodi, which is what `survey`
-# asks before it reads anything.
-if [ "$1" = "is-active" ] && [ "$3" = "kodi.service" ] \\
-   && [ -n "$FAKE_DEVICE_KODI_STOPPED" ]; then
-  exit 3
-fi
+# asks before it reads anything, and what a Run asks before it stops Kodi.
+# Kodi's unit is the theater's unless a test names another.
+for unit in "$@"; do :; done
+case " $* " in
+  *" is-active "*)
+    if [ "$unit" = "${FAKE_DEVICE_KODI_UNIT:-kodi.service}" ] \\
+       && [ -n "$FAKE_DEVICE_KODI_STOPPED" ]; then
+      exit 3
+    fi
+    ;;
+esac
 if [ "$FAKE_DEVICE_SYSTEMCTL_REFUSES" = "$1" ]; then
   echo "systemctl: $1 refused" >&2
   exit 1
@@ -238,6 +244,7 @@ addresses:
   addons: {addons}
   addon_database: {addon_database}
   addon_manifest: {addon_manifest}
+  kodi_unit: kodi.service
 transport:
   user: root
   port: 22
@@ -752,11 +759,19 @@ class FakeDevice:
         return self.peripheral_data / "cec_CEC_Adapter.xml"
 
     @property
-    def effects(self) -> list[str]:
+    def systemctl_calls(self) -> list[str]:
         """Every `systemctl` invocation the Run made, in order."""
         if not self.systemctl_log.exists():
             return []
         return self.systemctl_log.read_text(encoding="utf-8").splitlines()
+
+    @property
+    def effects(self) -> list[str]:
+        """The service Effects the Run took, in order: every `systemctl`
+        invocation but those asking whether a unit is running."""
+        return [
+            call for call in self.systemctl_calls if " is-active " not in f" {call} "
+        ]
 
     def profile_body(
         self,
@@ -1029,3 +1044,32 @@ def reconcile(device: FakeDevice) -> Callable[..., int]:
         )
 
     return run
+
+
+# What the Wallboard's `/etc/os-release` says, abridged.
+NIXOS_RELEASE = """\
+ANSI_COLOR="0;38;2;126;186;228"
+BUILD_ID="26.11.20261202.ddb397f"
+ID=nixos
+NAME=NixOS
+PRETTY_NAME="NixOS 26.11 (Zokor)"
+VERSION="26.11 (Zokor)"
+VERSION_ID="26.11"
+"""
+
+
+@pytest.fixture
+def wallboard(device: FakeDevice, monkeypatch: pytest.MonkeyPatch) -> FakeDevice:
+    """The fake Device, saying what the Wallboard says about itself.
+
+    It holds none of CoreELEC's files, so a Guard that still asked about one
+    would refuse here.
+    """
+
+    monkeypatch.setenv("FAKE_DEVICE_HOSTNAME", "wallboard-kitchen")
+    write_document(device.os_release, NIXOS_RELEASE)
+    device.release.unlink()
+    device.sound_cards.unlink()
+    device.authorized_keys.unlink()
+    device.addon_manifest.unlink()
+    return device

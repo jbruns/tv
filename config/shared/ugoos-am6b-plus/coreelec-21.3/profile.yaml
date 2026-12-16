@@ -54,6 +54,8 @@ addresses:
   # address as everything else and nobody pinned them, so without this file
   # the Run would report seven ordinary scrapers as strays.
   addon_manifest: /usr/share/kodi/system/addon-manifest.xml
+  # The systemd unit that runs Kodi, stopped while a Run writes Kodi's files.
+  kodi_unit: kodi.service
 
 # Controller-side SSH transport. Riar invokes ssh and reuses
 # the existing key-only administrator setup.

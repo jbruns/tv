@@ -283,7 +283,7 @@ def test_the_restart_is_taken_after_the_writes_and_verified(
 
     assert reconcile("apply", "--room", "theater") == 0
 
-    assert device.effects == [
+    assert device.systemctl_calls == [
         "restart sshd.service",
         "is-active --quiet sshd.service",
     ]

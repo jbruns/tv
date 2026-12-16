@@ -433,8 +433,10 @@ addons:
     notes: ~
   - id: resource.images.arctic.weather
     version: "1.0.4"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.weather/resource.images.arctic.weather-1.0.4.zip
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/cb876b5273ca2a7943f731448d19cb7af28fd1a1/repo/zips/resource.images.arctic.weather/resource.images.arctic.weather-1.0.4.zip
     sha256: "a7e84af8747611c8517bfb278b7610053653c95107a10307dc48ee15e6cef0c4"
     role: dependency
     channel: jurialmunkey-repo
-    notes: ~
+    notes: >-
+      The repository's index lists 1.0.4 but no longer holds the archive, so
+      the URL names the last commit that does.

@@ -52,6 +52,9 @@ not whether the Wallboard is a television.
   the Wallboard goes Home, whatever it was showing, and the screen turns off
   after 15 minutes without a touch. While Showing is TV it waits until Kodi is
   exited. Once the agent reconnects, Home Assistant decides again.
+- **Kodi quits after 15 minutes with nothing playing**, which returns
+  Showing to Browser.
+- **Kodi's Exit can take up to 10 seconds** to bring the dashboard back.
 - **A session restart or a reboot** returns the browser to the dashboard.
 
 ## Availability

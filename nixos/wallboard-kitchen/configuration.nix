@@ -15,7 +15,12 @@ let
     BROWSE_WORKSPACE = "2";
     TV_WORKSPACE = "3";
     KODI_APP_ID = "Kodi";
+    KODI_UNIT = "wallboard-kodi.service";
   };
+
+  # How long Kodi has to finish quitting, by itself or when stopped, before
+  # it is killed (kodi.sh says why).
+  quitGrace = 10;
 
   browser = pkgs.writeShellScript "wallboard-browser" (builtins.readFile ./browser.sh);
   sway = config.programs.sway.package;
@@ -57,6 +62,15 @@ let
     addons.inputstream-ffmpegdirect
     (addons.callPackage ./nextpvr.nix { })
   ]);
+
+  # Kodi, killed if it has not finished quitting QUIT_GRACE seconds after
+  # it began (kodi.sh says why).
+  kodiLauncher = pkgs.writeShellApplication {
+    name = "wallboard-kodi";
+    runtimeInputs = [ kodi pkgs.coreutils pkgs.gnugrep pkgs.systemd ];
+    runtimeEnv = { inherit (places) KODI_UNIT; QUIT_GRACE = toString quitGrace; };
+    text = builtins.readFile ./kodi.sh;
+  };
 
   windowed = pkgs.writeShellApplication {
     name = "wallboard-windowed";
@@ -171,7 +185,15 @@ in
   networking.hostName = "wallboard-kitchen";
   # Wired, with the address the router reserves for it. Wi-Fi and Bluetooth
   # stay off.
+  # Kodi's own timezone setting takes the same zone, from the Profile.
   time.timeZone = "America/Los_Angeles";
+
+  # What Riar needs to manage Kodi's userdata (ADR 0027): sqlite3 for the
+  # add-on database, and Kodi's own list of the add-ons it ships with, at an
+  # address that does not move when Kodi's build does.
+  environment.systemPackages = [ pkgs.sqlite ];
+  environment.etc."kodi/addon-manifest.xml".source =
+    "${kodi}/share/kodi/system/addon-manifest.xml";
 
   boot.loader.systemd-boot = {
     enable = true;
@@ -237,7 +259,7 @@ in
     "wallboard-bar.service"
     "wallboard-keyboard.service"
     "wallboard-windowed.service"
-    "wallboard-kodi.service"
+    places.KODI_UNIT
   ];
   services.greetd = {
     enable = true;
@@ -296,15 +318,13 @@ in
       KODI_DATA = "/storage/.kodi";
     };
     serviceConfig = {
-      ExecStart = "${kodi}/bin/kodi";
+      ExecStart = "${kodiLauncher}/bin/wallboard-kodi";
       # Kodi's own Exit, and a stop, both come back to the browser.
       ExecStopPost = "-${showing}/bin/wallboard-showing browser";
-      # SIGTERM is a clean exit that saves Kodi's settings: give it time.
-      # Kodi's launcher script reports the signal as its own exit status.
-      # Kodi can hang winding down its add-on services after its settings
-      # are saved; the browser is back in front by then, and the timeout
-      # ends it with nothing lost.
-      TimeoutStopSec = 30;
+      # SIGTERM is a clean exit that saves Kodi's settings. A stop is given
+      # the same grace as a quit, for the same hang (kodi.sh). Kodi's
+      # launcher script reports the signal as its own exit status.
+      TimeoutStopSec = quitGrace;
       SuccessExitStatus = 143;
     };
   };

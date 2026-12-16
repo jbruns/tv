@@ -14,7 +14,7 @@
 #   state    TV while Kodi is running in front, Browser otherwise
 set -euo pipefail
 
-kodi=wallboard-kodi.service
+kodi=$KODI_UNIT
 
 tv_in_front() {
   [[ $(swaymsg -t get_workspaces | jq -r '.[] | select(.focused) | .name') == "$TV_WORKSPACE" ]]
