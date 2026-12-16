@@ -18,6 +18,15 @@ _Avoid_: Kiosk, tablet, panel
 Which of the two the Wallboard has in front: Browser or TV. It is a mode, not a power state, so the screen may be on or off in either.
 _Avoid_: Mode, input, Kodi state
 
+**Bar**:
+The row of buttons along the bottom of the Wallboard's screen: Home, Browse, Keyboard and TV. It is always in sight while Showing is Browser and never while Showing is TV. It shows where the Wallboard is and answers every touch, and it decides nothing.
+_Avoid_: Panel, dock, taskbar, navbar
+_Realised by_: NixOS.
+
+**Appearance**:
+Whether the Wallboard's screen is Light or Dark. Home Assistant chooses it, and the Wallboard never does; until it is told, the Wallboard is Dark.
+_Avoid_: Theme, day mode, night mode
+
 **Manageable Device**:
 A Device that has completed unavoidable local bootstrap and is network-reachable over SSH.
 _Avoid_: First-boot Device, prepared host
