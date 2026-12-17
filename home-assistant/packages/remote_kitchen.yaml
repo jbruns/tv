@@ -7,8 +7,8 @@
 template:
   - select:
       # Every key but power and volume (ADRs 0025 and 0028). While Viewing,
-      # keys go to Kodi. Otherwise Kodi is not running and the Wallboard shows
-      # the dashboard, which no key operates, so they do nothing. A key pressed
+      # keys go to Kodi. Otherwise the Wallboard shows a page, which no key
+      # operates, so they do nothing. A key pressed
       # while the last one is still running is dropped, so a held key never
       # queues up.
       - name: Kitchen - Remote keys

@@ -8,13 +8,16 @@
 # from the declaration.
 #
 #   tv       start Kodi if it is not running, and bring it to the front
-#   browser  if TV is in front, quit Kodi and bring the dashboard back. A
-#            Kodi running behind is left alone. Kodi's unit runs this as it
-#            stops, so Kodi's own Exit comes back here too
-#   state    TV while Kodi is running in front, Browser otherwise
+#   browser  if TV is in front, or a page covers it (wallboard-page), quit
+#            Kodi and bring the dashboard back. A Kodi running behind for
+#            a Riar Run is left alone. Kodi's unit runs this as it stops, so
+#            Kodi's own Exit comes back here too
+#   state    TV while Kodi is running in front, Browser otherwise, a page
+#            covering it included
 set -euo pipefail
 
 kodi=$KODI_UNIT
+covered="${XDG_RUNTIME_DIR}/${TV_COVERED}"
 
 tv_in_front() {
   [[ $(swaymsg -t get_workspaces | jq -r '.[] | select(.focused) | .name') == "$TV_WORKSPACE" ]]
@@ -24,11 +27,13 @@ case "${1:-}" in
   tv)
     # Waits for Kodi to start. A tap while a slow stop is still finishing
     # waits on it, and may need a second tap.
+    rm -f "$covered"
     systemctl --user start "$kodi"
     swaymsg -q workspace "$TV_WORKSPACE"
     ;;
   browser)
-    if tv_in_front; then
+    if tv_in_front || [[ -e $covered ]]; then
+      rm -f "$covered"
       # Without waiting: this runs inside Kodi's own stop, which a waiting
       # stop would wait on forever.
       systemctl --user stop --no-block "$kodi"
