@@ -4,8 +4,8 @@ LNXlink's screen control knows only X11 and GNOME, and nothing in it replaces
 the page a browser shows, drives an on-screen keyboard, or knows Showing.
 This module adds those, and reports how long the screen has gone untouched.
 Each is the session's own command (`wallboard-screen`, `wallboard-page`,
-`wallboard-keyboard`, `wallboard-showing`) or a file in the session's
-runtime directory.
+`wallboard-keyboard`, `wallboard-showing`, `wallboard-appearance`) or a file
+in the session's runtime directory.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def _run(*command: str) -> str:
 
 
 class Addon:
-    """Screen, Browser address, Keyboard, Showing, and the last touch."""
+    """Screen, Browser address, Keyboard, Showing, Appearance, and the last touch."""
 
     def __init__(self, lnxlink: Any) -> None:
         self.name = "Wallboard"
@@ -54,6 +54,12 @@ class Addon:
                 "options": ["Browser", "TV"],
                 "value_template": "{{ value_json.showing }}",
             },
+            "Appearance": {
+                "type": "select",
+                "icon": "mdi:theme-light-dark",
+                "options": ["Light", "Dark"],
+                "value_template": "{{ value_json.appearance }}",
+            },
             "Since last touch": {
                 "type": "sensor",
                 "icon": "mdi:gesture-tap",
@@ -77,6 +83,7 @@ class Addon:
             "address": address,
             "keyboard": _run("wallboard-keyboard", "state"),
             "showing": _run("wallboard-showing", "state"),
+            "appearance": _run("wallboard-appearance", "state"),
             "untouched": untouched,
         }
 
@@ -88,6 +95,8 @@ class Addon:
             _run("wallboard-keyboard", "show" if on else "hide")
         elif topic[1] == "showing":
             _run("wallboard-showing", "tv" if data == "TV" else "browser")
+        elif topic[1] == "appearance":
+            _run("wallboard-appearance", "light" if data == "Light" else "dark")
         elif topic[1] == "browser_address":
             # Empty returns to the dashboard. Either way Browse closes and the
             # browser starts again, which closes whatever was opened from the
