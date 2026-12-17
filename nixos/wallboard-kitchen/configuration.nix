@@ -7,7 +7,8 @@ let
   # the complete set of keys: one not listed here cannot log in.
   administrator = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+sLwJ95ZzaCFQi9TTiQmUTkoHy9gHa+/wl3BRfUL6+ coreelec-admin@jbmbp";
 
-  # Where each thing is shown, stated once for sway and the scripts: the
+  # Where each thing is shown, and where the session records it, stated once
+  # for sway, the Bar and the scripts: the
   # dashboard browser on sway's first workspace, Browse on the second, and
   # Kodi on the third, each known by its window's name. The dashboard browser
   # keeps Firefox's own name; Browse is given one. TV_COVERED is the file, in
@@ -22,6 +23,14 @@ let
     KODI_APP_ID = "Kodi";
     KODI_UNIT = "wallboard-kodi.service";
     TV_COVERED = "wallboard-tv-covered";
+    # What the Bar shows, kept in the same directory by the commands that
+    # change it: the page Browser address asked for, empty for the
+    # dashboard; whether the keyboard is up, ON or OFF; and anything but
+    # empty while TV is starting. Each is rewritten in place and never
+    # removed, because the Bar watches it and a watch needs a file to hold.
+    PAGE_ADDRESS = "wallboard-address";
+    KEYBOARD_UP = "wallboard-keyboard-up";
+    TV_BUSY = "wallboard-tv-busy";
   };
 
   # How long Kodi has to finish quitting, by itself or when stopped, before
@@ -60,6 +69,7 @@ let
   keyboard = pkgs.writeShellApplication {
     name = "wallboard-keyboard";
     runtimeInputs = [ pkgs.procps pkgs.coreutils ];
+    runtimeEnv = { inherit (places) KEYBOARD_UP; };
     text = builtins.readFile ./keyboard.sh;
   };
   showing = pkgs.writeShellApplication {
@@ -100,25 +110,13 @@ let
     text = builtins.readFile ./fallback.sh;
   };
 
-  # The bar along the bottom: Home, Browse, Keyboard, and TV.
-  barConfig = pkgs.writeText "wallboard-bar.json" (builtins.toJSON {
-    layer = "top";
-    position = "bottom";
-    height = 72;
-    exclusive = true;
-    modules-center = [ "custom/home" "custom/browse" "custom/keyboard" "custom/tv" ];
-    "custom/home" = { format = "Home"; on-click = "${page}/bin/wallboard-page home"; };
-    "custom/browse" = { format = "Browse"; on-click = "${page}/bin/wallboard-page browse"; };
-    "custom/keyboard" = { format = "Keyboard"; on-click = "${keyboard}/bin/wallboard-keyboard toggle"; };
-    "custom/tv" = { format = "TV"; on-click = "${showing}/bin/wallboard-showing tv"; };
-  });
-  barStyle = pkgs.writeText "wallboard-bar.css" ''
-    * { font-family: sans-serif; font-size: 26px; }
-    window#waybar { background: #111111; color: #eeeeee; }
-    #custom-home, #custom-browse, #custom-keyboard, #custom-tv {
-      padding: 0 56px; margin: 6px; background: #333333; border-radius: 10px;
-    }
-  '';
+  # The Bar along the bottom: Home, Browse, Keyboard, and TV (bar.qml).
+  bar = pkgs.replaceVars ./bar.qml {
+    inherit (places) DASHBOARD_WORKSPACE BROWSE_WORKSPACE PAGE_ADDRESS KEYBOARD_UP TV_BUSY;
+    PAGE = "${page}/bin/wallboard-page";
+    KEYBOARD = "${keyboard}/bin/wallboard-keyboard";
+    SHOWING = "${showing}/bin/wallboard-showing";
+  };
 
   agent = pkgs.callPackage ./lnxlink.nix { };
   # LNXlink names a module after its file, and Home Assistant's topics after
@@ -323,13 +321,18 @@ in
       (sessionUnit "The Wallboard's rule while the agent is disconnected" "${fallback}/bin/wallboard-fallback")
       # For the broker's port. It works without the document, on the default.
       { serviceConfig.EnvironmentFile = "-/var/lib/wallboard/wallboard.env"; };
+  # The Bar's icons.
+  fonts.packages = [ pkgs.material-design-icons ];
   systemd.user.services.wallboard-bar =
-    sessionUnit "The Wallboard's bar" "${pkgs.waybar}/bin/waybar --config ${barConfig} --style ${barStyle}";
+    lib.recursiveUpdate
+      (sessionUnit "The Wallboard's bar" "${pkgs.quickshell}/bin/quickshell --path ${bar}")
+      # Its files exist before it watches them (places).
+      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/touch %t/${places.PAGE_ADDRESS} %t/${places.KEYBOARD_UP} %t/${places.TV_BUSY}"; };
   systemd.user.services.wallboard-keyboard =
     lib.recursiveUpdate
       (sessionUnit "The Wallboard's on-screen keyboard" "${pkgs.wvkbd}/bin/wvkbd-mobintl -L 380 --hidden")
       # It starts hidden, so whatever was recorded as shown no longer is.
-      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f %t/wallboard-keyboard-shown"; };
+      { serviceConfig.ExecStartPre = "${pkgs.bash}/bin/sh -c 'echo OFF >%t/${places.KEYBOARD_UP}'"; };
   systemd.user.services.wallboard-windowed =
     sessionUnit "Keeps the Wallboard's windows out of full screen" "${windowed}/bin/wallboard-windowed";
   # Each Browse runs once; Home restarts it, and the next starts at once.
