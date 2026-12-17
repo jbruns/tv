@@ -9,13 +9,19 @@ let
 
   # Where each thing is shown, stated once for sway and the scripts: the
   # dashboard browser on sway's first workspace, Browse on the second, and
-  # Kodi, known by its window's name, on the third.
+  # Kodi on the third, each known by its window's name. The dashboard browser
+  # keeps Firefox's own name; Browse is given one. TV_COVERED is the file, in
+  # the session's runtime directory, that says a page Home Assistant asked
+  # for covers TV.
   places = {
     DASHBOARD_WORKSPACE = "1";
     BROWSE_WORKSPACE = "2";
     TV_WORKSPACE = "3";
+    DASHBOARD_APP_ID = "firefox";
+    BROWSE_APP_ID = "wallboard-browse";
     KODI_APP_ID = "Kodi";
     KODI_UNIT = "wallboard-kodi.service";
+    TV_COVERED = "wallboard-tv-covered";
   };
 
   # How long Kodi has to finish quitting, by itself or when stopped, before
@@ -37,7 +43,7 @@ let
   };
   page = pkgs.writeShellApplication {
     name = "wallboard-page";
-    runtimeInputs = [ sway config.programs.firefox.package pkgs.procps pkgs.coreutils ];
+    runtimeInputs = [ sway showing config.programs.firefox.package pkgs.procps pkgs.coreutils ];
     runtimeEnv = places;
     text = builtins.readFile ./page.sh;
   };
@@ -158,6 +164,9 @@ let
     # Kodi names its window after it appears, so assign would miss it; a
     # rule runs again when the name arrives.
     for_window [app_id="${places.KODI_APP_ID}"] move container to workspace ${places.TV_WORKSPACE}
+    # The dashboard browser's, likewise. Started again while TV is in front,
+    # it would otherwise open beside Kodi and split the screen.
+    for_window [app_id="${places.DASHBOARD_APP_ID}"] move container to workspace ${places.DASHBOARD_WORKSPACE}
     seat * hide_cursor 3000
     exec sh -c 'systemctl --user import-environment SWAYSOCK WAYLAND_DISPLAY && systemctl --user restart wallboard-session.target'
     exec ${browser}

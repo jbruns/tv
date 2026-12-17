@@ -16,9 +16,28 @@ start `lnxlink/wallboard-kitchen/`.
 |---|---|
 | `switch.wallboard_kitchen_screen` | The screen on or off. Off powers the screen down; the page stays where it was. Its state follows the screen, whoever changed it: Home Assistant, a touch, or the fallback. |
 | `number.wallboard_kitchen_brightness_acr_eb321hqu_c_14200135e3e00` | The screen's own brightness, 0 to 100, set over DDC/CI. LNXlink names it after the monitor's model and serial number, so a replacement monitor brings a new entity. |
-| `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and starts the dashboard browser again on that page, which closes anything opened from the last one. Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
+| `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and starts the dashboard browser again on that page, which closes anything opened from the last one, and brings it to the front, over TV too ([A page over TV](#a-page-over-tv)). Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
 | `select.wallboard_kitchen_showing` | Showing: `Browser` or `TV`. TV starts Kodi and brings it to the front, full screen, with no bar; Browser quits Kodi. It is a mode, not a power state: the screen may be on or off in either. Its state follows the bar's TV button and Kodi's Exit too. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
+
+### A page over TV
+
+For a page that must be seen while the Wallboard is a television, such as the
+doorbell's camera page, without stopping what plays:
+
+1. Set Browser address to the page. It covers Kodi, and the sound carries on.
+   Setting it again, on a second ring, keeps it covered.
+2. Set Browser address to empty. The page goes, and Kodi comes back to the
+   front, still playing.
+
+Anything else that sends the browser home while a page covers TV brings Kodi
+back the same way: the bar's Home button, which shows over the page, and the
+fallback. Setting Showing to TV brings Kodi back too, leaving the page behind
+it; setting Showing to Browser quits Kodi.
+
+While the page covers Kodi, Showing reads Browser and the Wallboard is not
+Viewing, so the idle and absence rules wait, and the Remote's keys other than
+Power do nothing.
 
 ## Reported
 
@@ -36,7 +55,7 @@ page, can go full screen over it.
 
 | Button | Does |
 |---|---|
-| Home | Back to the dashboard, from anywhere: closes Browse and forgets any page Browser address set. |
+| Home | Back to the dashboard, from anywhere: closes Browse and forgets any page Browser address set. Over TV, it takes the page away and Kodi comes back. |
 | Browse | A second browser, with an address bar, filling the screen above the bar, for typing any address. What it visits is forgotten when it closes, however it closes. |
 | Keyboard | Shows or hides the on-screen keyboard. |
 | TV | Showing TV: Kodi, full screen. Kodi's Exit comes back to the browser. |
