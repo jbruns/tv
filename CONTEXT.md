@@ -24,8 +24,9 @@ _Avoid_: Panel, dock, taskbar, navbar
 _Realised by_: NixOS.
 
 **Drawer**:
-The Bar's controls that are seldom needed, kept out of sight until More is touched, such as restarting the Wallboard. A control that disrupts what is on the screen asks for a second touch before it acts.
+The Bar's controls that are seldom needed, kept out of sight until More is touched. A control that disrupts what is on the screen asks for a second touch before it acts.
 _Avoid_: Menu, tray, settings
+_Realised by_: NixOS.
 
 **Sound**:
 Where the Wallboard's TV sound plays: the Room Speaker or the Wallboard Speakers. Until it is told otherwise, the Wallboard uses the Wallboard Speakers. A change takes effect the next time Showing becomes TV, never while anything plays.

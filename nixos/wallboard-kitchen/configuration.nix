@@ -118,12 +118,21 @@ let
     text = builtins.readFile ./fallback.sh;
   };
 
-  # The Bar along the bottom: Home, Browse, Keyboard, and TV (bar.qml).
+  restart = pkgs.writeShellApplication {
+    name = "wallboard-restart";
+    runtimeInputs = [ sway pkgs.systemd ];
+    runtimeEnv = { inherit (places) KODI_UNIT; };
+    text = builtins.readFile ./restart.sh;
+  };
+
+  # The Bar along the bottom: Home, Browse, Keyboard, TV, and More, which
+  # opens the Drawer (bar.qml).
   bar = pkgs.replaceVars ./bar.qml {
     inherit (places) DASHBOARD_WORKSPACE BROWSE_WORKSPACE PAGE_ADDRESS KEYBOARD_UP TV_BUSY LIGHT_OR_DARK;
     PAGE = "${page}/bin/wallboard-page";
     KEYBOARD = "${keyboard}/bin/wallboard-keyboard";
     SHOWING = "${showing}/bin/wallboard-showing";
+    RESTART = "${restart}/bin/wallboard-restart";
   };
 
   agent = pkgs.callPackage ./lnxlink.nix { };
@@ -319,7 +328,7 @@ in
       (sessionUnit "The agent Home Assistant controls the Wallboard through"
         "${agent}/bin/lnxlink --config ${agentConfig} --ignore-systemd --log-directory %S/wallboard-agent --registry-path %S/wallboard-agent/registry.json")
       {
-        path = [ screen page keyboard showing appearance ];
+        path = [ screen page keyboard showing appearance restart pkgs.systemd ];
         serviceConfig = {
           # The MQTT login, and the dashboard's address.
           EnvironmentFile = "/var/lib/wallboard/wallboard.env";
@@ -390,14 +399,34 @@ in
 
   # Kodi's power menu offers what logind lets this user do. The Wallboard is
   # never shut down from its screen, so only Exit is left.
+  #
+  # Home Assistant's Reboot and Power off buttons, for maintenance, start the
+  # two units below instead. The agent and Kodi run as the same user, so
+  # polkit cannot give the agent logind's power actions without putting them
+  # in Kodi's menu. This user may start those two units and nothing else.
   security.polkit.extraConfig = ''
     polkit.addRule(function (action, subject) {
       if (subject.user == "wallboard" &&
           /^org\.freedesktop\.login1\.(power-off|reboot|halt|suspend|hibernate)/.test(action.id)) {
         return polkit.Result.NO;
       }
+      if (subject.user == "wallboard" &&
+          action.id == "org.freedesktop.systemd1.manage-units" &&
+          action.lookup("verb") == "start" &&
+          ["wallboard-reboot.service", "wallboard-poweroff.service"].indexOf(action.lookup("unit")) >= 0) {
+        return polkit.Result.YES;
+      }
     });
   '';
+  systemd.services.wallboard-reboot = {
+    description = "Reboot the Wallboard, for Home Assistant";
+    serviceConfig.ExecStart = "${pkgs.systemd}/bin/systemctl reboot";
+  };
+  # Bringing it back is a press of the SER5's power button.
+  systemd.services.wallboard-poweroff = {
+    description = "Power the Wallboard off, for Home Assistant";
+    serviceConfig.ExecStart = "${pkgs.systemd}/bin/systemctl poweroff";
+  };
 
   programs.firefox = {
     enable = true;

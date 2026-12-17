@@ -20,6 +20,9 @@ start `lnxlink/wallboard-kitchen/`.
 | `select.wallboard_kitchen_showing` | Showing: `Browser` or `TV`. TV starts Kodi and brings it to the front, full screen, with no bar; Browser quits Kodi. It is a mode, not a power state: the screen may be on or off in either. Its state follows the bar's TV button and Kodi's Exit too. |
 | `select.wallboard_kitchen_appearance` | Appearance: `Light` or `Dark`. The Bar, the dashboard and pages in Browse that have a dark style follow within a few seconds, with nothing restarted. The Wallboard is Dark until this is set, and again after it restarts; the fallback leaves it alone. Which to choose, and when, is Home Assistant's: the time-of-day rule lives with the dashboard. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
+| `button.wallboard_kitchen_restart` | Restarts the Wallboard's session, as the Drawer's Restart does: Kodi quits, then the browser, the Bar and the agent start again, back on the dashboard, within about half a minute. For a browser or Kodi that has stopped answering. |
+| `button.wallboard_kitchen_reboot` | Reboots the machine, for maintenance. The agent is unavailable until it is back, about a minute. |
+| `button.wallboard_kitchen_power_off` | Turns the machine off, for maintenance. Only the SER5's power button brings it back: there is no Wake-on-LAN. |
 
 ### A page over TV
 
@@ -51,7 +54,7 @@ reaches Home Assistant within that.
 
 ## The bar
 
-The Bar is a dark glass strip along the bottom of the screen, in the
+The Bar is a glass strip along the bottom of the screen, in the
 dashboard's style. It is always in sight while Showing is Browser: no window,
 and no page, can go full screen over it. It is never in sight while Showing
 is TV, where Kodi has the whole screen.
@@ -70,6 +73,21 @@ Home Assistant makes show on the Bar too.
 | Browse | A second browser, with an address bar, filling the screen above the bar, for typing any address. It is already running out of sight, so it shows at once. What it visits is forgotten when Home closes it, or when its own last tab closes. |
 | Keyboard | Shows or hides the on-screen keyboard. |
 | TV | Showing TV: Kodi, full screen. Kodi's Exit comes back to the browser. |
+| More | Opens the Drawer, or closes it. It lights while the Drawer is open. |
+
+### The Drawer
+
+The Drawer holds the Bar's controls that are seldom needed, in a glass panel
+above More. A touch anywhere outside the panel closes it, and so does every
+other Bar button as it acts. It closes too whenever what is in front changes,
+so it is never found open behind TV.
+
+| Control | Does |
+|---|---|
+| Restart | Restarts the Wallboard's session, as Home Assistant's Restart button does. The first touch only arms it: it lights and reads *Touch again*. A second touch within four seconds restarts; otherwise it disarms. |
+
+Reboot and power off are Home Assistant's alone. Kodi's power menu still
+offers only Exit.
 
 The dashboard browser keeps one window and one tab: links and popups on a
 page open in that tab, and Home and Browser address send it to its page
