@@ -50,8 +50,17 @@ reaches Home Assistant within that.
 
 ## The bar
 
-A bar along the bottom of the screen, always in sight: no window, and no
-page, can go full screen over it.
+The Bar is a dark glass strip along the bottom of the screen, in the
+dashboard's style. It is always in sight while Showing is Browser: no window,
+and no page, can go full screen over it. It is never in sight while Showing
+is TV, where Kodi has the whole screen.
+
+Each button is an icon with its label, and shows a press as the finger
+lands; what it does happens as the finger lifts. A highlight slides to where
+the Wallboard is: Home or Browse, or neither while a page Browser address
+asked for shows. Keyboard lights while the on-screen keyboard is up, however
+it was shown, and TV shows it is busy until Kodi's window comes up. Changes
+Home Assistant makes show on the Bar too.
 
 | Button | Does |
 |---|---|

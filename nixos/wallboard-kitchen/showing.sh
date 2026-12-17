@@ -18,6 +18,12 @@ set -euo pipefail
 
 kodi=$KODI_UNIT
 covered="${XDG_RUNTIME_DIR}/${TV_COVERED}"
+busy="${XDG_RUNTIME_DIR}/${TV_BUSY}"
+
+kodi_window() {
+  swaymsg -t get_tree |
+    jq -e --arg app "$KODI_APP_ID" 'any(.. | objects; .app_id? == $app)' >/dev/null
+}
 
 tv_in_front() {
   [[ $(swaymsg -t get_workspaces | jq -r '.[] | select(.focused) | .name') == "$TV_WORKSPACE" ]]
@@ -28,8 +34,19 @@ case "${1:-}" in
     # Waits for Kodi to start. A tap while a slow stop is still finishing
     # waits on it, and may need a second tap.
     rm -f "$covered"
+    echo TV >"$busy"
     systemctl --user start "$kodi"
     swaymsg -q workspace "$TV_WORKSPACE"
+    # Busy, where the Bar shows it, until Kodi's window is up and covers the
+    # Bar, or for 30 seconds if it never comes (a crash on start). Waited for
+    # out of the caller's way: Home Assistant's command returns at once.
+    (
+      for _ in {1..60}; do
+        kodi_window && break
+        sleep 0.5
+      done
+      : >"$busy"
+    ) >/dev/null 2>&1 &
     ;;
   browser)
     if tv_in_front || [[ -e $covered ]]; then

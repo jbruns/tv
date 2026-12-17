@@ -23,7 +23,8 @@
 # nothing opened from the last page is left (ADR 0028).
 set -euo pipefail
 
-address="${XDG_RUNTIME_DIR}/wallboard-address"
+# The page asked for, empty for the dashboard, where the Bar watches it.
+address="${XDG_RUNTIME_DIR}/${PAGE_ADDRESS}"
 covered="${XDG_RUNTIME_DIR}/${TV_COVERED}"
 
 # The dashboard's address is a Named Value, so no committed file holds it.
@@ -35,7 +36,8 @@ held=/var/lib/wallboard/wallboard.env
 
 target() {
   local page
-  if ! page=$(cat "$address" 2>/dev/null); then
+  page=$(cat "$address" 2>/dev/null || true)
+  if [[ -z $page ]]; then
     page=$(sed -n 's/^WALLBOARD_DASHBOARD_URL=//p' "$held" 2>/dev/null)
     case $page in
       \'*\' | \"*\") page=${page:1:${#page}-2} ;;
@@ -61,7 +63,7 @@ case "${1:-}" in
     if [[ $1 == show && -n ${2:-} ]]; then
       printf '%s' "$2" >"$address"
     else
-      rm -f "$address"
+      : >"$address"
     fi
     systemctl --user restart --no-block wallboard-browse.service
     close_extra_windows
