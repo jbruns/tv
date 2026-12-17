@@ -23,6 +23,11 @@ room's `dashboard.json` binds each hardware key to a Home Assistant action:
 |---|---|
 | `home-assistant/packages/remote_theater.yaml` | `/config/packages/remote_theater.yaml` |
 | `remotes/theater/dashboard.json` | Uploaded to the Remote |
+| `home-assistant/packages/remote_kitchen.yaml` | `/config/packages/remote_kitchen.yaml` |
+| `remotes/kitchen/dashboard.json` | Uploaded to the kitchen's Remote |
+
+This guide describes the theater's Remote; the kitchen's differs as in
+[The kitchen](#the-kitchen).
 
 The package holds two template selects and one automation:
 
@@ -168,6 +173,36 @@ ADB can also reach the Remote over Wi-Fi, so it can go back in its case: with
 the Remote on USB, run `adb tcpip 5555`, then `adb connect <remote>:5555`.
 This lasts until the Remote reboots.
 
+## The kitchen
+
+The kitchen's Display is the Wallboard, and the kitchen has no AVR
+([ADR 0028](../adr/0028-the-wallboard-holds-no-policy.md)):
+
+- Power sets the Wallboard's Showing: TV from Browser, Browser from TV
+  (`select.select_next` on `select.wallboard_kitchen_showing`).
+- Volume and Mute drive Kodi's own volume, on `media_player.wallboard_kitchen`.
+  A press moves it by 1%, so holding the key is the way to move it far. Mute
+  is Kodi's own toggle, because the Kodi integration reports mute only while
+  something plays.
+- While Viewing, every other key goes to Kodi, as in the theater. Otherwise
+  Kodi is not running and the dashboard has nothing for the keys to operate,
+  so they do nothing.
+- The TV page shows Showing and Kodi. The room page has the Kitchenette and
+  Cabinet Spot lights, and the thermostat.
+- There is no app list and no mute resync.
+
+The prerequisites are the [Wallboard's set-up](wallboard.md#set-up), which
+adds the Kodi integration. Then follow sections 2 to 6, as
+[Add a room](#7-add-a-room) does, with `kitchen` for `theater`. In section 6,
+leave out the Sony and Denon rows, and add:
+
+| Check | Expected |
+|---|---|
+| Power while the dashboard shows | Kodi comes to the front |
+| Power in Kodi | The dashboard comes back within about 10 seconds |
+| Volume up and down, Mute | Kodi's volume moves, and Kodi mutes and unmutes |
+| D-pad while the dashboard shows | Nothing happens |
+
 ## 7. Add a room
 
 1. Copy `home-assistant/packages/remote_theater.yaml` to
@@ -180,4 +215,8 @@ This lasts until the Remote reboots.
 3. In the room's `dashboard.json`, replace the Display, the AVR, the Kodi
    media player, the key router and the app list. On the room page, rename
    the page and set the room's lights and thermostat.
-4. Follow sections 3 to 6 for the new Remote.
+4. Follow sections 2 to 6 for the new Remote. In section 2, the `Remotes`
+   user already exists: create only the new Remote's token.
+
+A room whose Display is a Wallboard has no AVR, Display remote or app list:
+follow [The kitchen](#the-kitchen) instead.

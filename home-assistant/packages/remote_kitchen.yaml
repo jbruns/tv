@@ -1,0 +1,72 @@
+# The kitchen's Remote, whose hardware keys are bound in
+# remotes/kitchen/dashboard.json. See docs/home-assistant/remote.md.
+#
+# Power toggles the Wallboard's Showing, and volume goes to Kodi's own volume:
+# the kitchen has no AVR (ADR 0028). Both are bound directly in the dashboard.
+
+template:
+  - select:
+      # Every key but power and volume (ADRs 0025 and 0028). While Viewing,
+      # keys go to Kodi. Otherwise Kodi is not running and the Wallboard shows
+      # the dashboard, which no key operates, so they do nothing. A key pressed
+      # while the last one is still running is dropped, so a held key never
+      # queues up.
+      - name: Kitchen - Remote keys
+        unique_id: remote_kitchen_remote_keys
+        default_entity_id: select.kitchen_remote_keys
+        icon: mdi:remote-tv
+        optimistic: true
+        options: >-
+          {{ ['Up', 'Down', 'Left', 'Right', 'Select', 'Back', 'Home', 'Menu',
+              'PlayPause', 'Stop', 'Rewind', 'FastForward', 'PageUp',
+              'PageDown', 'Mute'] }}
+        select_option:
+          - variables:
+              key: "{{ option }}"
+              kodi: media_player.wallboard_kitchen
+              # Kodi remote buttons, as in the theater's key router: each
+              # Kodi window gives the key its own meaning. Home has no remote
+              # button and uses Input.Home.
+              kodi_buttons:
+                Up: up
+                Down: down
+                Left: left
+                Right: right
+                Select: select
+                Back: back
+                Menu: menu
+                PlayPause: play
+                Stop: stop
+                Rewind: reverse
+                FastForward: forward
+                PageUp: pageplus
+                PageDown: pageminus
+          - condition: state
+            entity_id: binary_sensor.wallboard_kitchen_viewing
+            state: "on"
+          - choose:
+              # Kodi's own toggle: without its websocket, the Kodi
+              # integration reports mute only while something plays.
+              - conditions: "{{ key == 'Mute' }}"
+                sequence:
+                  - action: kodi.call_method
+                    target:
+                      entity_id: "{{ kodi }}"
+                    data:
+                      method: Application.SetMute
+                      mute: toggle
+              - conditions: "{{ key == 'Home' }}"
+                sequence:
+                  - action: kodi.call_method
+                    target:
+                      entity_id: "{{ kodi }}"
+                    data:
+                      method: Input.Home
+            default:
+              - action: kodi.call_method
+                target:
+                  entity_id: "{{ kodi }}"
+                data:
+                  method: Input.ButtonEvent
+                  button: "{{ kodi_buttons[key] }}"
+                  keymap: R1

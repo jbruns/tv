@@ -188,6 +188,11 @@ in
   # Kodi's own timezone setting takes the same zone, from the Profile.
   time.timeZone = "America/Los_Angeles";
 
+  # Home Assistant's Kodi integration, and through it the Remote's keys, reach
+  # Kodi's web server, which the Profile turns on. Kodi listens only while it
+  # runs.
+  networking.firewall.allowedTCPPorts = [ 8080 ];
+
   # What Riar needs to manage Kodi's userdata (ADR 0027): sqlite3 for the
   # add-on database, and Kodi's own list of the add-ons it ships with, at an
   # address that does not move when Kodi's build does.

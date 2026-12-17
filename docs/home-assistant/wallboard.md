@@ -53,9 +53,64 @@ not whether the Wallboard is a television.
   after 15 minutes without a touch. While Showing is TV it waits until Kodi is
   exited. Once the agent reconnects, Home Assistant decides again.
 - **Kodi quits after 15 minutes with nothing playing**, which returns
-  Showing to Browser.
+  Showing to Browser. Home Assistant's idle rule, below, normally acts first;
+  this covers the Wallboard when Home Assistant cannot reach it.
 - **Kodi's Exit can take up to 10 seconds** to bring the dashboard back.
 - **A session restart or a reboot** returns the browser to the dashboard.
+
+## Home Assistant's rules
+
+This repository holds the rules the Kodi Lifecycle and the Remote hold for
+the other Devices (ADR 0028). The dashboard repository holds the rest.
+
+| File in this repository | Deployed to |
+|---|---|
+| `home-assistant/packages/wallboard_kitchen.yaml` | `/config/packages/wallboard_kitchen.yaml` |
+| `home-assistant/packages/remote_kitchen.yaml` | `/config/packages/remote_kitchen.yaml` |
+
+`wallboard_kitchen.yaml` names its inputs once, at the top:
+
+| Input | Is |
+|---|---|
+| `select.wallboard_kitchen_showing` | Showing, from the agent. |
+| `media_player.wallboard_kitchen` | The Wallboard's Kodi, from Home Assistant's Kodi integration. |
+| `binary_sensor.satellite1_d8ba14_room_presence` | The kitchen's presence sensor. |
+
+It holds:
+
+| Entity | Does |
+|---|---|
+| `binary_sensor.wallboard_kitchen_viewing` | On while Showing is TV: the Wallboard is Viewing. The dashboard repository's rules must not turn the screen off while it is on. |
+| Kitchen - Wallboard leaves TV when Kodi is idle | Kodi idle and Showing TV, both for 10 minutes, sets Showing to Browser. Kodi is idle in its menus too, so 10 minutes leaves room to browse the library. |
+| Kitchen - Wallboard leaves TV after a long absence | Nobody in the kitchen for 30 minutes while Showing is TV sets Showing to Browser. Kodi quits, which stops playback; Emby keeps the place to resume from. |
+
+`remote_kitchen.yaml` is the kitchen Remote's key router; see the
+[Remote guide](remote.md).
+
+### Set up
+
+1. Add Home Assistant's Kodi integration for the Wallboard while Kodi runs:
+   tap TV first, or start it out of sight with
+   `ssh -i ~/.ssh/coreelec_admin_ed25519 wallboard@wallboard-kitchen systemctl --user start wallboard-kodi`.
+   Settings -> Devices & services -> Add integration -> Kodi. Host
+   `wallboard-kitchen`, port `8080`, no SSL; user `homeassistant` and
+   `KODI_WEB_PASSWORD` from `.env`. If it asks for a websocket port, leave
+   it empty: the firewall opens only the web server, so the integration
+   polls over HTTP. Rename the media player to `media_player.wallboard_kitchen` if
+   Home Assistant chose another ID.
+2. Run `scripts/check_home_assistant.sh`.
+3. Copy both packages to the paths in the table. The first time, run
+   `ha core check` and restart Home Assistant Core. After that, reload
+   Developer Tools -> YAML -> Template entities and Automations instead.
+
+### Check it on the hardware
+
+| Check | Expected |
+|---|---|
+| Tap TV | `binary_sensor.wallboard_kitchen_viewing` turns on, and `media_player.wallboard_kitchen` becomes idle |
+| Leave Kodi with nothing playing for 10 minutes | The dashboard comes back, and Viewing turns off |
+| Play something, stop it, wait 10 minutes | The dashboard comes back |
+| Play something and leave the kitchen for 30 minutes | Playback stops and the dashboard comes back |
 
 ## Availability
 
