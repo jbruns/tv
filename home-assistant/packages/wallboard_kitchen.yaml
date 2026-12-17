@@ -1,0 +1,70 @@
+# The kitchen Wallboard's Showing rules and its Viewing signal. The Wallboard
+# decides nothing about when (ADR 0028); these do. Their inputs and what each
+# rule does are in docs/home-assistant/wallboard.md.
+
+template:
+  # Viewing: on the Wallboard, Showing being TV (CONTEXT.md).
+  - binary_sensor:
+      - name: Kitchen - Wallboard Viewing
+        unique_id: wallboard_kitchen_viewing
+        default_entity_id: binary_sensor.wallboard_kitchen_viewing
+        icon: mdi:television-play
+        state: "{{ is_state('select.wallboard_kitchen_showing', 'TV') }}"
+
+automation:
+  # Playback stopped and Kodi left alone. The media player is idle in Kodi's
+  # menus too, so the wait leaves room to browse. Kodi quits by itself after 15
+  # minutes as well, for when Home Assistant cannot reach the Wallboard.
+  # Whichever began last starts the wait: a Kodi already idle behind the
+  # dashboard, left running by a Run, never becomes idle again when TV starts.
+  - id: wallboard_kitchen_leave_tv_when_idle
+    alias: Kitchen - Wallboard leaves TV when Kodi is idle
+    triggers:
+      - trigger: state
+        entity_id: media_player.wallboard_kitchen
+        to: idle
+        for:
+          minutes: 10
+      - trigger: state
+        entity_id: select.wallboard_kitchen_showing
+        to: TV
+        for:
+          minutes: 10
+    conditions:
+      - condition: state
+        entity_id: select.wallboard_kitchen_showing
+        state: TV
+        for:
+          minutes: 10
+      - condition: state
+        entity_id: media_player.wallboard_kitchen
+        state: idle
+        for:
+          minutes: 10
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.wallboard_kitchen_showing
+        data:
+          option: Browser
+
+  # Nobody in the kitchen for a long while. Leaving TV quits Kodi, which stops
+  # playback; Emby keeps the place to resume from.
+  - id: wallboard_kitchen_leave_tv_when_away
+    alias: Kitchen - Wallboard leaves TV after a long absence
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.satellite1_d8ba14_room_presence
+        to: "off"
+        for:
+          minutes: 30
+    conditions:
+      - condition: state
+        entity_id: select.wallboard_kitchen_showing
+        state: TV
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.wallboard_kitchen_showing
+        data:
+          option: Browser
