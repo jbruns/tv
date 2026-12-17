@@ -25,12 +25,14 @@ let
     TV_COVERED = "wallboard-tv-covered";
     # What the Bar shows, kept in the same directory by the commands that
     # change it: the page Browser address asked for, empty for the
-    # dashboard; whether the keyboard is up, ON or OFF; and anything but
-    # empty while TV is starting. Each is rewritten in place and never
-    # removed, because the Bar watches it and a watch needs a file to hold.
+    # dashboard; whether the keyboard is up, ON or OFF; anything but empty
+    # while TV is starting; and Appearance, Light or Dark. Each is rewritten
+    # in place and never removed, because the Bar watches it and a watch
+    # needs a file to hold.
     PAGE_ADDRESS = "wallboard-address";
     KEYBOARD_UP = "wallboard-keyboard-up";
     TV_BUSY = "wallboard-tv-busy";
+    LIGHT_OR_DARK = "wallboard-light-or-dark";
   };
 
   # How long Kodi has to finish quitting, by itself or when stopped, before
@@ -72,6 +74,12 @@ let
     runtimeEnv = { inherit (places) KEYBOARD_UP; };
     text = builtins.readFile ./keyboard.sh;
   };
+  appearance = pkgs.writeShellApplication {
+    name = "wallboard-appearance";
+    runtimeInputs = [ pkgs.dconf pkgs.coreutils ];
+    runtimeEnv = { inherit (places) LIGHT_OR_DARK; };
+    text = builtins.readFile ./appearance.sh;
+  };
   showing = pkgs.writeShellApplication {
     name = "wallboard-showing";
     runtimeInputs = [ sway pkgs.jq pkgs.systemd ];
@@ -112,7 +120,7 @@ let
 
   # The Bar along the bottom: Home, Browse, Keyboard, and TV (bar.qml).
   bar = pkgs.replaceVars ./bar.qml {
-    inherit (places) DASHBOARD_WORKSPACE BROWSE_WORKSPACE PAGE_ADDRESS KEYBOARD_UP TV_BUSY;
+    inherit (places) DASHBOARD_WORKSPACE BROWSE_WORKSPACE PAGE_ADDRESS KEYBOARD_UP TV_BUSY LIGHT_OR_DARK;
     PAGE = "${page}/bin/wallboard-page";
     KEYBOARD = "${keyboard}/bin/wallboard-keyboard";
     SHOWING = "${showing}/bin/wallboard-showing";
@@ -178,8 +186,12 @@ let
     # Browse's, likewise, so the one waiting stays out of sight.
     for_window [app_id="${places.BROWSE_APP_ID}"] move container to workspace ${places.BROWSE_WORKSPACE}
     seat * hide_cursor 3000
-    exec sh -c 'systemctl --user import-environment SWAYSOCK WAYLAND_DISPLAY && systemctl --user restart wallboard-session.target'
-    exec ${browser}/bin/wallboard-browser
+    # The session's units get sway's environment, the desktop portal among
+    # them: with XDG_CURRENT_DESKTOP, which NixOS's sway sets to sway, the
+    # portal uses sway's portals, not a fallback.
+    # The session starts Dark, whatever was set before. The dashboard
+    # browser starts after, so the portal it asks for has that environment.
+    exec sh -c 'systemctl --user import-environment SWAYSOCK WAYLAND_DISPLAY XDG_CURRENT_DESKTOP && ${appearance}/bin/wallboard-appearance dark; systemctl --user restart wallboard-session.target; exec ${browser}/bin/wallboard-browser'
   '';
 
   # A unit of the session: started with it, stopped with it, and brought
@@ -307,7 +319,7 @@ in
       (sessionUnit "The agent Home Assistant controls the Wallboard through"
         "${agent}/bin/lnxlink --config ${agentConfig} --ignore-systemd --log-directory %S/wallboard-agent --registry-path %S/wallboard-agent/registry.json")
       {
-        path = [ screen page keyboard showing ];
+        path = [ screen page keyboard showing appearance ];
         serviceConfig = {
           # The MQTT login, and the dashboard's address.
           EnvironmentFile = "/var/lib/wallboard/wallboard.env";
@@ -327,7 +339,7 @@ in
     lib.recursiveUpdate
       (sessionUnit "The Wallboard's bar" "${pkgs.quickshell}/bin/quickshell --path ${bar}")
       # Its files exist before it watches them (places).
-      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/touch %t/${places.PAGE_ADDRESS} %t/${places.KEYBOARD_UP} %t/${places.TV_BUSY}"; };
+      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/touch %t/${places.PAGE_ADDRESS} %t/${places.KEYBOARD_UP} %t/${places.TV_BUSY} %t/${places.LIGHT_OR_DARK}"; };
   systemd.user.services.wallboard-keyboard =
     lib.recursiveUpdate
       (sessionUnit "The Wallboard's on-screen keyboard" "${pkgs.wvkbd}/bin/wvkbd-mobintl -L 380 --hidden")

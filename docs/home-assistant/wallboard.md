@@ -18,6 +18,7 @@ start `lnxlink/wallboard-kitchen/`.
 | `number.wallboard_kitchen_brightness_acr_eb321hqu_c_14200135e3e00` | The screen's own brightness, 0 to 100, set over DDC/CI. LNXlink names it after the monitor's model and serial number, so a replacement monitor brings a new entity. |
 | `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and any window opened from the last page, sends the dashboard browser to that page in its one tab, and brings it to the front, over TV too ([A page over TV](#a-page-over-tv)). Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
 | `select.wallboard_kitchen_showing` | Showing: `Browser` or `TV`. TV starts Kodi and brings it to the front, full screen, with no bar; Browser quits Kodi. It is a mode, not a power state: the screen may be on or off in either. Its state follows the bar's TV button and Kodi's Exit too. |
+| `select.wallboard_kitchen_appearance` | Appearance: `Light` or `Dark`. The Bar, the dashboard and pages in Browse that have a dark style follow within a few seconds, with nothing restarted. The Wallboard is Dark until this is set, and again after it restarts; the fallback leaves it alone. Which to choose, and when, is Home Assistant's: the time-of-day rule lives with the dashboard. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
 
 ### A page over TV
@@ -59,7 +60,8 @@ Each button is an icon with its label, and shows a press as the finger
 lands; what it does happens as the finger lifts. A highlight slides to where
 the Wallboard is: Home or Browse, or neither while a page Browser address
 asked for shows. Keyboard lights while the on-screen keyboard is up, however
-it was shown, and TV shows it is busy until Kodi's window comes up. Changes
+it was shown, and TV shows it is busy until Kodi's window comes up. It is
+latte or espresso as Appearance says. Changes
 Home Assistant makes show on the Bar too.
 
 | Button | Does |
