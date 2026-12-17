@@ -15,6 +15,13 @@
 held=/var/lib/wallboard/wallboard.env
 asked="${XDG_RUNTIME_DIR}/wallboard-address"
 
+# Each Browser address restarts this browser, and one killed while it was
+# still starting counts as a crash on startup. A few in a row, as quick
+# address changes give, and Firefox would ask about Troubleshoot Mode over
+# the dashboard instead of showing it. Firefox decides that before it reads
+# its policies, so only its environment turns the question off.
+export MOZ_DISABLE_AUTO_SAFE_MODE=1
+
 while true; do
   if ! address=$(cat "$asked" 2>/dev/null); then
     address=$(sed -n 's/^WALLBOARD_DASHBOARD_URL=//p' "$held" 2>/dev/null)
