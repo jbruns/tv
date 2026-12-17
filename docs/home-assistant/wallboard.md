@@ -16,7 +16,7 @@ start `lnxlink/wallboard-kitchen/`.
 |---|---|
 | `switch.wallboard_kitchen_screen` | The screen on or off. Off powers the screen down; the page stays where it was. Its state follows the screen, whoever changed it: Home Assistant, a touch, or the fallback. |
 | `number.wallboard_kitchen_brightness_acr_eb321hqu_c_14200135e3e00` | The screen's own brightness, 0 to 100, set over DDC/CI. LNXlink names it after the monitor's model and serial number, so a replacement monitor brings a new entity. |
-| `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and starts the dashboard browser again on that page, which closes anything opened from the last one, and brings it to the front, over TV too ([A page over TV](#a-page-over-tv)). Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
+| `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and any window opened from the last page, sends the dashboard browser to that page in its one tab, and brings it to the front, over TV too ([A page over TV](#a-page-over-tv)). Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
 | `select.wallboard_kitchen_showing` | Showing: `Browser` or `TV`. TV starts Kodi and brings it to the front, full screen, with no bar; Browser quits Kodi. It is a mode, not a power state: the screen may be on or off in either. Its state follows the bar's TV button and Kodi's Exit too. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
 
@@ -55,10 +55,14 @@ page, can go full screen over it.
 
 | Button | Does |
 |---|---|
-| Home | Back to the dashboard, from anywhere: closes Browse and forgets any page Browser address set. Over TV, it takes the page away and Kodi comes back. |
-| Browse | A second browser, with an address bar, filling the screen above the bar, for typing any address. What it visits is forgotten when it closes, however it closes. |
+| Home | Back to the dashboard, from anywhere, at once: closes Browse and any window opened from the last page, and forgets any page Browser address set. Over TV, it takes the page away and Kodi comes back. |
+| Browse | A second browser, with an address bar, filling the screen above the bar, for typing any address. It is already running out of sight, so it shows at once. What it visits is forgotten when Home closes it, or when its own last tab closes. |
 | Keyboard | Shows or hides the on-screen keyboard. |
 | TV | Showing TV: Kodi, full screen. Kodi's Exit comes back to the browser. |
+
+The dashboard browser keeps one window and one tab: links and popups on a
+page open in that tab, and Home and Browser address send it to its page
+without restarting it, so nothing goes black.
 
 Home and Browse are both Showing Browser: they change which page is in front,
 not whether the Wallboard is a television.

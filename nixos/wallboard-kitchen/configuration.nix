@@ -28,7 +28,11 @@ let
   # it is killed (kodi.sh says why).
   quitGrace = 10;
 
-  browser = pkgs.writeShellScript "wallboard-browser" (builtins.readFile ./browser.sh);
+  browser = pkgs.writeShellApplication {
+    name = "wallboard-browser";
+    runtimeInputs = [ page config.programs.firefox.package pkgs.coreutils ];
+    text = builtins.readFile ./browser.sh;
+  };
   sway = config.programs.sway.package;
 
   screen = pkgs.writeShellApplication {
@@ -43,9 +47,15 @@ let
   };
   page = pkgs.writeShellApplication {
     name = "wallboard-page";
-    runtimeInputs = [ sway showing config.programs.firefox.package pkgs.procps pkgs.coreutils ];
+    runtimeInputs = [ sway showing config.programs.firefox.package pkgs.procps pkgs.coreutils pkgs.gnused pkgs.jq pkgs.systemd ];
     runtimeEnv = places;
     text = builtins.readFile ./page.sh;
+  };
+  browse = pkgs.writeShellApplication {
+    name = "wallboard-browse";
+    runtimeInputs = [ sway config.programs.firefox.package pkgs.coreutils pkgs.jq ];
+    runtimeEnv = places;
+    text = builtins.readFile ./browse.sh;
   };
   keyboard = pkgs.writeShellApplication {
     name = "wallboard-keyboard";
@@ -167,9 +177,11 @@ let
     # The dashboard browser's, likewise. Started again while TV is in front,
     # it would otherwise open beside Kodi and split the screen.
     for_window [app_id="${places.DASHBOARD_APP_ID}"] move container to workspace ${places.DASHBOARD_WORKSPACE}
+    # Browse's, likewise, so the one waiting stays out of sight.
+    for_window [app_id="${places.BROWSE_APP_ID}"] move container to workspace ${places.BROWSE_WORKSPACE}
     seat * hide_cursor 3000
     exec sh -c 'systemctl --user import-environment SWAYSOCK WAYLAND_DISPLAY && systemctl --user restart wallboard-session.target'
-    exec ${browser}
+    exec ${browser}/bin/wallboard-browser
   '';
 
   # A unit of the session: started with it, stopped with it, and brought
@@ -273,6 +285,7 @@ in
     "wallboard-bar.service"
     "wallboard-keyboard.service"
     "wallboard-windowed.service"
+    "wallboard-browse.service"
     places.KODI_UNIT
   ];
   services.greetd = {
@@ -319,6 +332,15 @@ in
       { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f %t/wallboard-keyboard-shown"; };
   systemd.user.services.wallboard-windowed =
     sessionUnit "Keeps the Wallboard's windows out of full screen" "${windowed}/bin/wallboard-windowed";
+  # Each Browse runs once; Home restarts it, and the next starts at once.
+  # Home can come many times a minute, so systemd never gives up on it.
+  systemd.user.services.wallboard-browse =
+    lib.recursiveUpdate
+      (sessionUnit "Browse, waiting out of sight" "${browse}/bin/wallboard-browse")
+      {
+        serviceConfig.RestartSec = 1;
+        unitConfig.StartLimitIntervalSec = 0;
+      };
 
   # Kodi runs only while asked for: entering TV starts it, leaving quits it,
   # so nothing holds a tuner or the GPU behind the dashboard. It can run
@@ -381,6 +403,14 @@ in
     };
     # A restore prompt after a crash would sit over the dashboard.
     preferences."browser.sessionstore.resume_from_crash" = false;
+    # Links, popups and wallboard-page's remote commands all open in the
+    # current tab, so the dashboard browser keeps one window and one tab,
+    # and Home has nothing open to leave behind. They are defaults, not
+    # locked, so Browse can put Firefox's own back (browse.sh).
+    preferencesStatus = "default";
+    preferences."browser.link.open_newwindow" = 1;
+    preferences."browser.link.open_newwindow.restriction" = 0;
+    preferences."browser.link.open_newwindow.override.external" = 1;
   };
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
