@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# wallboard-page home | show <address> | browse | state
+# wallboard-page home | show <address> | browse | target | state
 #
 # Which page the Wallboard shows. The dashboard browser is the Firefox the
-# launcher keeps running on DASHBOARD_WORKSPACE, sway's first; it opens the
-# address in the session's runtime directory if there is one, and the
-# dashboard otherwise. Browse is a second Firefox, with an address bar and a
-# profile thrown away when it closes, on BROWSE_WORKSPACE so it has the whole
-# screen above the bar. The workspaces come from the declaration.
+# launcher keeps running on DASHBOARD_WORKSPACE, sway's first, in one tab.
+# Home and Browser address send it to its page; nothing restarts it, so
+# nothing goes black. Browse is a second Firefox, already started, waiting on
+# BROWSE_WORKSPACE (wallboard-browse). The workspaces and window names come
+# from the declaration.
 #
 #   home            the dashboard, from wherever the Wallboard is
 #   show <address>  that page instead, brought to the front; empty is home.
@@ -15,16 +15,46 @@
 #                   behind it, and home takes the page away and brings Kodi
 #                   back to the front, still playing
 #   browse          a browser for typing any address
+#   target          the page the dashboard browser should show
 #   state           the page asked for, or nothing for the dashboard
 #
-# home and show close Browse, and start the dashboard browser again, which
-# closes anything opened from the last page.
+# home and show restart Browse's unit, which starts a fresh one out of sight,
+# and close any window the dashboard browser opened besides its own, so
+# nothing opened from the last page is left (ADR 0028).
 set -euo pipefail
 
 address="${XDG_RUNTIME_DIR}/wallboard-address"
-browse_profile="${XDG_RUNTIME_DIR}/wallboard-browse"
 covered="${XDG_RUNTIME_DIR}/${TV_COVERED}"
-browse_process="--name $BROWSE_APP_ID"
+
+# The dashboard's address is a Named Value, so no committed file holds it.
+# Riar writes it into this document from .env (ADR 0027). The document is a
+# shell_vars Settings Document and is read as data here, never sourced. A
+# value is bare, single-quoted or double-quoted, and Riar double-quotes only
+# a value holding a single quote and nothing bash would expand.
+held=/var/lib/wallboard/wallboard.env
+
+target() {
+  local page
+  if ! page=$(cat "$address" 2>/dev/null); then
+    page=$(sed -n 's/^WALLBOARD_DASHBOARD_URL=//p' "$held" 2>/dev/null)
+    case $page in
+      \'*\' | \"*\") page=${page:1:${#page}-2} ;;
+    esac
+  fi
+  printf '%s' "${page:-about:blank}"
+}
+
+# Every window the dashboard browser has but its first. Links and popups open
+# in its one tab (the declaration's Firefox preferences), but a page can
+# still open a window now and then (Bugzilla 1663500).
+close_extra_windows() {
+  swaymsg -t get_tree |
+    jq -r --arg app "$DASHBOARD_APP_ID" \
+      '[.. | objects | select(.app_id? == $app) | .id] | sort | .[1:][]' |
+    while read -r id; do
+      swaymsg -q "[con_id=$id] kill"
+    done
+}
 
 case "${1:-}" in
   home | show)
@@ -33,9 +63,14 @@ case "${1:-}" in
     else
       rm -f "$address"
     fi
-    # Browse cleans up after itself as it exits.
-    pkill -f -- "$browse_process" || true
-    pkill -f -- 'firefox --kiosk' || true
+    systemctl --user restart --no-block wallboard-browse.service
+    close_extra_windows
+    # Firefox's remote command line, to the running dashboard browser. With
+    # none running, the launcher is about to start one on the same page; a
+    # remote command then would start a second.
+    if pgrep -f -- '/firefox --kiosk' >/dev/null; then
+      firefox "$(target)" || true
+    fi
     if [[ $1 == show && -n ${2:-} ]]; then
       # A page Home Assistant asks for is meant to be seen, even over TV: the
       # doorbell's camera page, while the channel plays on behind it.
@@ -49,27 +84,21 @@ case "${1:-}" in
       # with. Left alone, the channel would play on behind the dashboard,
       # where no rule stops it.
       wallboard-showing tv
+    elif [[ $(wallboard-showing state) != TV ]]; then
+      swaymsg -q workspace "$DASHBOARD_WORKSPACE"
     fi
     ;;
   browse)
     swaymsg -q workspace "$BROWSE_WORKSPACE"
-    if ! pgrep -f -- "$browse_process" >/dev/null; then
-      # However Browse closes, Home's button or its own last tab, what it
-      # visited goes with it, and the dashboard comes back to the front.
-      (
-        mkdir -p "$browse_profile"
-        firefox --name "$BROWSE_APP_ID" --no-remote --profile "$browse_profile" about:blank \
-          >/dev/null 2>&1 || true
-        rm -rf "$browse_profile"
-        swaymsg -q workspace "$DASHBOARD_WORKSPACE"
-      ) &
-    fi
+    ;;
+  target)
+    target
     ;;
   state)
     cat "$address" 2>/dev/null || true
     ;;
   *)
-    echo "usage: wallboard-page home | show <address> | browse | state" >&2
+    echo "usage: wallboard-page home | show <address> | browse | target | state" >&2
     exit 2
     ;;
 esac
