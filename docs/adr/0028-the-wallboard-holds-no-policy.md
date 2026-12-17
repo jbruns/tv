@@ -20,6 +20,8 @@ nothing about when.**
 | Showing | Browser or TV. |
 | Keyboard | The on-screen keyboard shown or hidden. |
 | Appearance | Light or Dark: the Bar, and the pages that follow the browser's colour scheme. Dark until Home Assistant sets it. |
+| Restart | Restarts the Wallboard's session, as the Drawer's Restart does. |
+| Reboot, Power off | The machine, for maintenance. Kodi's power menu still offers only Exit. |
 
 It reports the screen's state, Showing, and the time since the last touch.
 
