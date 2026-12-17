@@ -9,8 +9,10 @@
 # Kodi is stopped first, and waited on. The new session restarts the
 # session's target, which would restart a Kodi still running and leave it
 # behind the new browser. Its stop brings the dashboard to the front as
-# usual, so nothing is left on TV meanwhile.
+# usual, so nothing is left on TV meanwhile. A stop that fails, a Kodi
+# killed after its grace among them, still restarts: ending the session ends
+# whatever is left of Kodi.
 set -euo pipefail
 
-systemctl --user stop "$KODI_UNIT"
+systemctl --user stop "$KODI_UNIT" || true
 swaymsg exit

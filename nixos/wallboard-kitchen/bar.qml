@@ -223,6 +223,9 @@ ShellRoot {
                     palette: palette
                     icon: 0xF0709; label: "Restart"; command: ["@RESTART@"]
                     confirm: true
+                    // Closing shows the touch was taken while Kodi, if it
+                    // runs out of sight, takes its time to stop.
+                    onActivated: bar.drawerOpen = false
                 }
             }
         }

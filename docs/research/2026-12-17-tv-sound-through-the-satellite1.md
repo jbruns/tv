@@ -4,7 +4,7 @@ The spike asked whether the Wallboard's TV sound could play through the
 kitchen's Satellite1 with a fixed delay set in Kodi. It ran by hand on
 2026-12-17, with Music Assistant 2.11.0 and Satellite1 firmware v0.2.2.
 
-**Result: adopt.** The USB speakers stay, and are the default (#186).
+**Result: adopt.** The Wallboard Speakers stay, and are the default (#186).
 
 ## What was measured
 

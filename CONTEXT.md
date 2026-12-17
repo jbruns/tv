@@ -31,14 +31,17 @@ _Realised by_: NixOS.
 **Sound**:
 Where the Wallboard's TV sound plays: the Room Speaker or the Wallboard Speakers. Until it is told otherwise, the Wallboard uses the Wallboard Speakers. A change takes effect the next time Showing becomes TV, never while anything plays.
 _Avoid_: Audio output, sink, output device
+_Realised by_: NixOS, and Home Assistant.
 
 **Room Speaker**:
 The kitchen's voice satellite, when it plays the Wallboard's TV sound. Its own volume buttons set the level while it does.
 _Avoid_: Satellite1, smart speaker
+_Realised by_: Music Assistant.
 
 **Wallboard Speakers**:
 The speakers wired to the Wallboard itself.
 _Avoid_: USB speakers, DAC
+_Realised by_: NixOS.
 
 **Appearance**:
 Whether the Wallboard's screen is Light or Dark. Home Assistant chooses it, and the Wallboard never does; until it is told, the Wallboard is Dark.
