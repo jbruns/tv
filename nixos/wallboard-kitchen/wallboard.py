@@ -4,8 +4,13 @@ LNXlink's screen control knows only X11 and GNOME, and nothing in it replaces
 the page a browser shows, drives an on-screen keyboard, or knows Showing.
 This module adds those, and reports how long the screen has gone untouched.
 Each is the session's own command (`wallboard-screen`, `wallboard-page`,
-`wallboard-keyboard`, `wallboard-showing`, `wallboard-appearance`) or a file
-in the session's runtime directory.
+`wallboard-keyboard`, `wallboard-showing`, `wallboard-appearance`,
+`wallboard-restart`) or a file in the session's runtime directory.
+
+Reboot and Power off start the two system units the Wallboard's NixOS
+configuration lets this user start, not logind's own actions, which would
+show in Kodi's power menu too. LNXlink's own restart and shutdown modules use
+logind, so they stay off.
 """
 
 from __future__ import annotations
@@ -26,7 +31,8 @@ def _run(*command: str) -> str:
 
 
 class Addon:
-    """Screen, Browser address, Keyboard, Showing, Appearance, and the last touch."""
+    """Screen, Browser address, Keyboard, Showing, Appearance, the last touch,
+    and the maintenance buttons."""
 
     def __init__(self, lnxlink: Any) -> None:
         self.name = "Wallboard"
@@ -67,6 +73,9 @@ class Addon:
                 "device_class": "duration",
                 "value_template": "{{ value_json.untouched }}",
             },
+            "Restart": {"type": "button", "icon": "mdi:restart"},
+            "Reboot": {"type": "button", "icon": "mdi:restart-alert"},
+            "Power off": {"type": "button", "icon": "mdi:power"},
         }
 
     def get_info(self) -> dict[str, Any]:
@@ -102,3 +111,12 @@ class Addon:
             # browser starts again, which closes whatever was opened from the
             # last page.
             _run("wallboard-page", "show", data.strip())
+        elif topic[1] == "restart":
+            # Not waited on: stopping Kodi can take its whole grace, and the
+            # restart ends this agent with the session. Its output joins the
+            # agent's in the journal.
+            subprocess.Popen(["wallboard-restart"], start_new_session=True)
+        elif topic[1] == "reboot":
+            _run("systemctl", "start", "--no-block", "wallboard-reboot.service")
+        elif topic[1] == "power_off":
+            _run("systemctl", "start", "--no-block", "wallboard-poweroff.service")

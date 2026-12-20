@@ -19,8 +19,28 @@ Which of the two the Wallboard has in front: Browser or TV. It is a mode, not a 
 _Avoid_: Mode, input, Kodi state
 
 **Bar**:
-The row of buttons along the bottom of the Wallboard's screen: Home, Browse, Keyboard and TV. It is always in sight while Showing is Browser and never while Showing is TV. It shows where the Wallboard is and answers every touch, and it decides nothing.
+The row of buttons along the bottom of the Wallboard's screen: Home, Browse, Keyboard, TV, and More, which opens the Drawer. It is always in sight while Showing is Browser and never while Showing is TV. It shows where the Wallboard is and answers every touch, and it decides nothing.
 _Avoid_: Panel, dock, taskbar, navbar
+_Realised by_: NixOS.
+
+**Drawer**:
+The Bar's controls that are seldom needed, kept out of sight until More is touched. A control that disrupts what is on the screen asks for a second touch before it acts.
+_Avoid_: Menu, tray, settings
+_Realised by_: NixOS.
+
+**Sound**:
+Where the Wallboard's TV sound plays: the Room Speaker or the Wallboard Speakers. Until it is told otherwise, the Wallboard uses the Wallboard Speakers. A change takes effect the next time Showing becomes TV, never while anything plays.
+_Avoid_: Audio output, sink, output device
+_Realised by_: NixOS, and Home Assistant.
+
+**Room Speaker**:
+The kitchen's voice satellite, when it plays the Wallboard's TV sound. Its own volume buttons set the level while it does.
+_Avoid_: Satellite1, smart speaker
+_Realised by_: Music Assistant.
+
+**Wallboard Speakers**:
+The speakers wired to the Wallboard itself.
+_Avoid_: USB speakers, DAC
 _Realised by_: NixOS.
 
 **Appearance**:
