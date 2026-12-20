@@ -20,3 +20,10 @@ settings_documents:
       # settings.xml, like the theater's 7.1.
       - setting: audiooutput.channels
         value: "1"
+      # Kodi's one audio offset, for every video: +1200 ms ("Ahead by"
+      # delays the picture) is how long the Room Speaker takes to play, so
+      # TV stays in lip sync there. NixOS delays the Wallboard Speakers by
+      # the same 1200 ms, so this one value is right for either Sound
+      # (nixos/wallboard-kitchen/configuration.nix). Change both together.
+      - setting: defaultvideosettings/audiodelay
+        value: "1.200000"

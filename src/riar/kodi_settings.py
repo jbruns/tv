@@ -172,6 +172,31 @@ def _matches(
     return found
 
 
+def _nested(setting: str, dialect: str) -> bool:
+    """Whether `setting` names an element below the root, not a `<setting>`.
+
+    `guisettings.xml` keeps Kodi's default video settings, its one audio
+    offset among them, in `<defaultvideosettings>`, an element of its own.
+    A slash names such an element by its path; setting ids never hold one.
+    """
+
+    return dialect == GUISETTINGS and "/" in setting
+
+
+def _rewrite_nested(root: ElementTree.Element, setting: str, value: str | None) -> None:
+    """Sets the element at `setting`'s path, creating the path it lacks."""
+
+    node = root
+    for tag in setting.split("/"):
+        child = node.find(tag)
+        if child is None:
+            if value is None:
+                return
+            child = ElementTree.SubElement(node, tag)
+        node = child
+    node.text = value
+
+
 def _tree(document: str | None) -> dict[str, Any]:
     """A `json` document's top-level object, empty when the Device has none.
 
@@ -419,6 +444,9 @@ def observe(document: str | None, dialect: str, setting: str) -> str | None:
     if dialect == COREELEC:
         return _observe_coreelec(document, setting)
     root = _root(document, dialect)
+    if _nested(setting, dialect):
+        found = root.find(setting)
+        return None if found is None else found.text
     for parent, node in _matches(root, setting):
         if parent is root:
             if not _resolves(node, dialect):
@@ -512,6 +540,9 @@ def rewrite(
         return _rewrite_coreelec(document, settings)
     root = _root(document, dialect)
     for setting, value in settings.items():
+        if _nested(setting, dialect):
+            _rewrite_nested(root, setting, value)
+            continue
         node = None
         for parent, candidate in _matches(root, setting):
             if parent is root and node is None:

@@ -18,6 +18,7 @@ start `lnxlink/wallboard-kitchen/`.
 | `number.wallboard_kitchen_brightness_acr_eb321hqu_c_14200135e3e00` | The screen's own brightness, 0 to 100, set over DDC/CI. LNXlink names it after the monitor's model and serial number, so a replacement monitor brings a new entity. |
 | `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and any window opened from the last page, sends the dashboard browser to that page in its one tab, and brings it to the front, over TV too ([A page over TV](#a-page-over-tv)). Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
 | `select.wallboard_kitchen_showing` | Showing: `Browser` or `TV`. TV starts Kodi and brings it to the front, full screen, with no bar; Browser quits Kodi. It is a mode, not a power state: the screen may be on or off in either. Its state follows the bar's TV button and Kodi's Exit too. |
+| `select.wallboard_kitchen_sound` | Sound: `Wallboard Speakers` or `Room Speaker`, where TV sound plays ([Sound](#sound)). A change takes effect the next time Showing becomes TV, never while Kodi plays. The Wallboard is on Wallboard Speakers until this is set, and again after a reboot; a session restart keeps it. |
 | `select.wallboard_kitchen_appearance` | Appearance: `Light` or `Dark`. The Bar, the dashboard and pages in Browse that have a dark style follow within a few seconds, with nothing restarted. The Wallboard is Dark until this is set, and again after it restarts; the fallback leaves it alone. Which to choose, and when, is Home Assistant's: the time-of-day rule lives with the dashboard. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
 | `button.wallboard_kitchen_restart` | Restarts the Wallboard's session, as the Drawer's Restart does: Kodi quits, then the browser, the Bar and the agent start again, back on the dashboard, within about half a minute. For a browser or Kodi that has stopped answering. |
@@ -42,6 +43,28 @@ it; setting Showing to Browser quits Kodi.
 While the page covers Kodi, Showing reads Browser and the Wallboard is not
 Viewing, so the idle and absence rules wait, and the Remote's keys other than
 Power do nothing.
+
+### Sound
+
+Wallboard Speakers are the speakers wired to the Wallboard. Room Speaker is
+the kitchen's voice satellite: the Wallboard sends TV sound to Music
+Assistant as the player source *Wallboard TV*, and Music Assistant plays it
+there. Both play in lip sync, because Kodi's audio offset (+1200 ms, from
+the Room Overlay) matches how long the Room Speaker takes, and the Wallboard
+delays its own speakers by the same.
+
+Only TV follows Sound. The browser's sound plays on the Wallboard Speakers,
+undelayed, except while Kodi runs: a page over TV plays where TV does.
+
+Two steps are made once in Music Assistant, and again if Wallboard TV is
+ever removed there or the Wallboard is reinstalled:
+
+1. **Pair it.** Music Assistant asks for a pairing code the first time
+   Wallboard TV connects. The code is only in the Wallboard's log:
+   `ssh -i ~/.ssh/coreelec_admin_ed25519 wallboard@wallboard-kitchen journalctl --user -u wallboard-room-speaker | grep Pairing`.
+2. **Start it on the Satellite1.** In Wallboard TV's settings, set the player
+   it starts playing on when a signal arrives to the Satellite1. Nothing else
+   starts it.
 
 ## Reported
 

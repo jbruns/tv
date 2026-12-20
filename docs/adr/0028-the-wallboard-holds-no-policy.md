@@ -18,6 +18,7 @@ nothing about when.**
 | Brightness | The screen's brightness. |
 | Browser address | The page the browser shows. Setting it closes any free browsing. |
 | Showing | Browser or TV. |
+| Sound | Where TV sound plays: Room Speaker or Wallboard Speakers. Wallboard Speakers until Home Assistant sets it. |
 | Keyboard | The on-screen keyboard shown or hidden. |
 | Appearance | Light or Dark: the Bar, and the pages that follow the browser's colour scheme. Dark until Home Assistant sets it. |
 | Restart | Restarts the Wallboard's session, as the Drawer's Restart does. |

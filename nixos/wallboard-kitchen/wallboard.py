@@ -4,8 +4,9 @@ LNXlink's screen control knows only X11 and GNOME, and nothing in it replaces
 the page a browser shows, drives an on-screen keyboard, or knows Showing.
 This module adds those, and reports how long the screen has gone untouched.
 Each is the session's own command (`wallboard-screen`, `wallboard-page`,
-`wallboard-keyboard`, `wallboard-showing`, `wallboard-appearance`,
-`wallboard-restart`) or a file in the session's runtime directory.
+`wallboard-keyboard`, `wallboard-showing`, `wallboard-sound`,
+`wallboard-appearance`, `wallboard-restart`) or a file in the session's
+runtime directory.
 
 Reboot and Power off start the two system units the Wallboard's NixOS
 configuration lets this user start, not logind's own actions, which would
@@ -31,8 +32,8 @@ def _run(*command: str) -> str:
 
 
 class Addon:
-    """Screen, Browser address, Keyboard, Showing, Appearance, the last touch,
-    and the maintenance buttons."""
+    """Screen, Browser address, Keyboard, Showing, Sound, Appearance, the last
+    touch, and the maintenance buttons."""
 
     def __init__(self, lnxlink: Any) -> None:
         self.name = "Wallboard"
@@ -59,6 +60,13 @@ class Addon:
                 "icon": "mdi:television-guide",
                 "options": ["Browser", "TV"],
                 "value_template": "{{ value_json.showing }}",
+            },
+            # Takes effect the next time Showing becomes TV.
+            "Sound": {
+                "type": "select",
+                "icon": "mdi:speaker",
+                "options": ["Wallboard Speakers", "Room Speaker"],
+                "value_template": "{{ value_json.sound }}",
             },
             "Appearance": {
                 "type": "select",
@@ -92,6 +100,7 @@ class Addon:
             "address": address,
             "keyboard": _run("wallboard-keyboard", "state"),
             "showing": _run("wallboard-showing", "state"),
+            "sound": _run("wallboard-sound", "state"),
             "appearance": _run("wallboard-appearance", "state"),
             "untouched": untouched,
         }
@@ -104,6 +113,8 @@ class Addon:
             _run("wallboard-keyboard", "show" if on else "hide")
         elif topic[1] == "showing":
             _run("wallboard-showing", "tv" if data == "TV" else "browser")
+        elif topic[1] == "sound":
+            _run("wallboard-sound", "room" if data == "Room Speaker" else "wallboard")
         elif topic[1] == "appearance":
             _run("wallboard-appearance", "light" if data == "Light" else "dark")
         elif topic[1] == "browser_address":
