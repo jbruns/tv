@@ -27,3 +27,8 @@ settings_documents:
       # (nixos/wallboard-kitchen/configuration.nix). Change both together.
       - setting: defaultvideosettings/audiodelay
         value: "1.200000"
+      # Never play Kodi's menu sounds. Both Sounds delay all of Kodi's audio
+      # by those 1200 ms, and a menu sound has no picture to wait for, so it
+      # would arrive well after each key press.
+      - setting: audiooutput.guisoundmode
+        value: "0"
