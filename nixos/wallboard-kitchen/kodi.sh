@@ -19,4 +19,8 @@ log="$KODI_DATA/temp/kodi.log"
   systemctl --user kill --signal=SIGKILL "$KODI_UNIT"
 ) &
 
+# Kodi plays to PipeWire's default output, so Sound is made the default
+# first, and holds for as long as Kodi runs (wallboard-sound).
+wallboard-sound apply
+
 exec kodi
