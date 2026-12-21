@@ -94,16 +94,16 @@ addons:
     channel: emby-v21
     notes: ~
   - id: plugin.video.themoviedb.helper
-    version: "6.22.7"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-6.22.7.zip
-    sha256: "737ff93f36ff87d1ff3b53e28d648ef1d5adb038d66e70212cc65e0962d8251b"
+    version: "6.22.9"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-6.22.9.zip
+    sha256: "b26d178137f165f96c38ee0cd551c0a383612a8e8a7b19ae49ff74b8c32615d6"
     role: chosen
     channel: jurialmunkey-omega
     notes: ~
     patches:
       - 0001-workers-are-daemon-threads.patch
     patched_files:
-      resources/tmdbhelper/lib/monitor/service.py: "cf4bc8858b857b80890166aa7e14d7349f7dc8d1f8a8630e894bc8d4f0334cd4"
+      resources/tmdbhelper/lib/monitor/service.py: "fa516fcd073e22da53706bd9931b8e631c9ec30bc56a860f7e168789b67add31"
   - id: pvr.nextpvr
     version: ~
     url: ~
@@ -350,9 +350,9 @@ addons:
     channel: kodi-omega
     notes: ~
   - id: script.module.jurialmunkey
-    version: "0.2.39"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.39.zip
-    sha256: "d11c9a66ed036334ae1329d42c9937ea4257682313339d207606c6473bafc72f"
+    version: "0.2.41"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.41.zip
+    sha256: "04acbab9d03d54ed41887c6bedd9c49c014e419bba4d0e26aaa8cfc8b16492a3"
     role: dependency
     channel: jurialmunkey-omega
     notes: ~
