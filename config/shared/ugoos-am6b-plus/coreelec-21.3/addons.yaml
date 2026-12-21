@@ -355,9 +355,9 @@ addons:
     channel: kodi-omega
     notes: ~
   - id: script.module.jurialmunkey
-    version: "0.2.40"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.40.zip
-    sha256: "952f8089c1162901b44ec3491f60a44758e7aca0ed9c620332e721b9b4a6c7ba"
+    version: "0.2.41"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.41.zip
+    sha256: "04acbab9d03d54ed41887c6bedd9c49c014e419bba4d0e26aaa8cfc8b16492a3"
     role: dependency
     channel: jurialmunkey-omega
     notes: ~
