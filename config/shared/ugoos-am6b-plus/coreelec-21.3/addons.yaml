@@ -118,9 +118,9 @@ addons:
       release rather than the newest NextPVR client. Bumping it without
       bumping CoreELEC installs a binary built against another Kodi.
   - id: script.plexmod
-    version: "1.3.19"
-    url: https://raw.githubusercontent.com/pannal/dontpanickodi/eba134ac09bfe4916b3511d1e377bf6bb03a947e/omega/zips/script.plexmod/script.plexmod-1.3.19.zip
-    sha256: "885b48b724a525a1412df09db8c69f4ec0eebb6da06d6e0509df097b3ac19816"
+    version: "1.17.15"
+    url: https://raw.githubusercontent.com/pannal/dontpanickodi/master/omega/zips/script.plexmod/script.plexmod-1.17.15.zip
+    sha256: "1bb7f4f9b0770c48dbd4fd2c77af6bcf0394ac4ec41a653cfc4db189de680f29"
     role: chosen
     channel: dontpanic-omega
     notes: >-
