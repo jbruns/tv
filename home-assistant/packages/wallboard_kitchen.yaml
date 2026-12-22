@@ -1,4 +1,4 @@
-# The kitchen Wallboard's Showing rules and its Viewing signal. The Wallboard
+# The kitchen Wallboard's Showing and screen rules, and its Viewing signal. The Wallboard
 # decides nothing about when (ADR 0028); these do. Their inputs and what each
 # rule does are in docs/home-assistant/wallboard.md.
 
@@ -68,3 +68,59 @@ automation:
           entity_id: select.wallboard_kitchen_showing
         data:
           option: Browser
+
+  # The screen left alone: untouched, on, and out of TV, each for 15 minutes,
+  # the fallback's own wait. Each condition starts the wait as it begins, so a
+  # screen woken by presence, or a return from TV by the Remote, which touches
+  # nothing, gets its full 15 minutes too. Never while Viewing.
+  - id: wallboard_kitchen_screen_off_when_untouched
+    alias: Kitchen - Wallboard screen off when left alone
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.wallboard_kitchen_since_last_touch
+        above: 900
+      - trigger: state
+        entity_id: switch.wallboard_kitchen_screen
+        to: "on"
+        for:
+          minutes: 15
+      - trigger: state
+        entity_id: binary_sensor.wallboard_kitchen_viewing
+        to: "off"
+        for:
+          minutes: 15
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.wallboard_kitchen_since_last_touch
+        above: 900
+      - condition: state
+        entity_id: switch.wallboard_kitchen_screen
+        state: "on"
+        for:
+          minutes: 15
+      - condition: state
+        entity_id: binary_sensor.wallboard_kitchen_viewing
+        state: "off"
+        for:
+          minutes: 15
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.wallboard_kitchen_screen
+
+  # Someone comes into the kitchen: the dashboard is there to be seen without
+  # a touch.
+  - id: wallboard_kitchen_screen_on_with_presence
+    alias: Kitchen - Wallboard screen on when someone comes in
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.satellite1_d8ba14_room_presence
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: switch.wallboard_kitchen_screen
+        state: "off"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.wallboard_kitchen_screen

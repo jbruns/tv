@@ -50,17 +50,17 @@ Power sets Showing. While Viewing, every other key goes to Kodi.
 ## Which repository holds which rule
 
 Like goes with like. This repository holds what the Kodi Lifecycle and the
-Remote hold for the other Devices; the dashboard repository holds everything
-about the dashboard and the room.
+Remote hold for the other Devices, and the screen's idle rules; the dashboard
+repository holds everything else about the dashboard and the room.
 
 | This repository | The dashboard repository |
 |---|---|
 | The MQTT contract and the agent's entities | The dashboard's pages |
-| Leaving TV when Kodi has sat idle for a few minutes | The screen on and off by presence and schedule |
+| Leaving TV when Kodi has sat idle for a few minutes | The screen on and off by schedule |
 | Pausing and leaving TV after a long absence | The slideshow after a timeout |
 | A signal that the Wallboard is Viewing | The camera page on a doorbell, then back to TV |
 | The kitchen Remote's key router and Power | Timers keeping the screen awake |
-| | Appearance by time of day |
+| The screen off when left alone, and on when someone comes in (#235) | Appearance by time of day |
 
 The dashboard repository's rules must not turn the screen off while Viewing.
 The long-absence rule takes the room's presence sensor as an input, as the
