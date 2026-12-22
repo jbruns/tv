@@ -109,7 +109,8 @@ automation:
           entity_id: switch.wallboard_kitchen_screen
 
   # Someone comes into the kitchen: the dashboard is there to be seen without
-  # a touch.
+  # a touch. Not at night, from 10pm to 6am, when a lit screen would only
+  # disturb someone passing through; a touch still wakes it.
   - id: wallboard_kitchen_screen_on_with_presence
     alias: Kitchen - Wallboard screen on when someone comes in
     triggers:
@@ -120,6 +121,9 @@ automation:
       - condition: state
         entity_id: switch.wallboard_kitchen_screen
         state: "off"
+      - condition: time
+        after: "06:00:00"
+        before: "22:00:00"
     actions:
       - action: switch.turn_on
         target:
