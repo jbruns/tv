@@ -162,7 +162,7 @@ It holds:
 | Kitchen - Wallboard leaves TV when Kodi is idle | Kodi idle and Showing TV, both for 10 minutes, sets Showing to Browser. Kodi is idle in its menus too, so 10 minutes leaves room to browse the library. |
 | Kitchen - Wallboard leaves TV after a long absence | Nobody in the kitchen for 30 minutes while Showing is TV sets Showing to Browser. Kodi quits, which stops playback; Emby keeps the place to resume from. |
 | Kitchen - Wallboard screen off when left alone | Turns the screen off once it has gone 15 minutes untouched, been on for 15 minutes, and been out of TV for 15 minutes, the fallback's own wait. A screen woken by presence, or a return from TV by the Remote, gets its full 15 minutes. Never while Viewing. |
-| Kitchen - Wallboard screen on when someone comes in | The kitchen's presence sensor turning on turns the screen on, so the dashboard is there without a touch. |
+| Kitchen - Wallboard screen on when someone comes in | The kitchen's presence sensor turning on turns the screen on, so the dashboard is there without a touch. Not from 10pm to 6am, Home Assistant's local time: then only a touch wakes it. |
 
 `remote_kitchen.yaml` is the kitchen Remote's key router; see the
 [Remote guide](remote.md).
@@ -193,7 +193,8 @@ It holds:
 | Play something and leave the kitchen for 30 minutes | Playback stops and the dashboard comes back |
 | Leave the dashboard untouched for 15 minutes | The screen turns off |
 | Watch TV for more than 15 minutes without touching the screen | The screen stays on |
-| Walk into the kitchen with the screen off | The screen turns on, and stays on for 15 minutes |
+| Walk into the kitchen with the screen off, between 6am and 10pm | The screen turns on, and stays on for 15 minutes |
+| Walk into the kitchen with the screen off, between 10pm and 6am | The screen stays off until touched |
 
 ## Availability
 
