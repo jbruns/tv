@@ -136,7 +136,8 @@ not whether the Wallboard is a television.
 ## Home Assistant's rules
 
 This repository holds the rules the Kodi Lifecycle and the Remote hold for
-the other Devices (ADR 0028). The dashboard repository holds the rest.
+the other Devices, and the screen's idle rules (ADR 0028). The dashboard
+repository holds the rest.
 
 | File in this repository | Deployed to |
 |---|---|
@@ -150,6 +151,8 @@ the other Devices (ADR 0028). The dashboard repository holds the rest.
 | `select.wallboard_kitchen_showing` | Showing, from the agent. |
 | `media_player.wallboard_kitchen` | The Wallboard's Kodi, from Home Assistant's Kodi integration. |
 | `binary_sensor.satellite1_d8ba14_room_presence` | The kitchen's presence sensor. |
+| `switch.wallboard_kitchen_screen` | Screen, from the agent. |
+| `sensor.wallboard_kitchen_since_last_touch` | Since last touch, from the agent. |
 
 It holds:
 
@@ -158,6 +161,8 @@ It holds:
 | `binary_sensor.wallboard_kitchen_viewing` | On while Showing is TV: the Wallboard is Viewing. The dashboard repository's rules must not turn the screen off while it is on. |
 | Kitchen - Wallboard leaves TV when Kodi is idle | Kodi idle and Showing TV, both for 10 minutes, sets Showing to Browser. Kodi is idle in its menus too, so 10 minutes leaves room to browse the library. |
 | Kitchen - Wallboard leaves TV after a long absence | Nobody in the kitchen for 30 minutes while Showing is TV sets Showing to Browser. Kodi quits, which stops playback; Emby keeps the place to resume from. |
+| Kitchen - Wallboard screen off when left alone | Turns the screen off once it has gone 15 minutes untouched, been on for 15 minutes, and been out of TV for 15 minutes, the fallback's own wait. A screen woken by presence, or a return from TV by the Remote, gets its full 15 minutes. Never while Viewing. |
+| Kitchen - Wallboard screen on when someone comes in | The kitchen's presence sensor turning on turns the screen on, so the dashboard is there without a touch. |
 
 `remote_kitchen.yaml` is the kitchen Remote's key router; see the
 [Remote guide](remote.md).
@@ -186,6 +191,9 @@ It holds:
 | Leave Kodi with nothing playing for 10 minutes | The dashboard comes back, and Viewing turns off |
 | Play something, stop it, wait 10 minutes | The dashboard comes back |
 | Play something and leave the kitchen for 30 minutes | Playback stops and the dashboard comes back |
+| Leave the dashboard untouched for 15 minutes | The screen turns off |
+| Watch TV for more than 15 minutes without touching the screen | The screen stays on |
+| Walk into the kitchen with the screen off | The screen turns on, and stays on for 15 minutes |
 
 ## Availability
 
