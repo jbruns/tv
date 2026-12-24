@@ -18,7 +18,7 @@ start `lnxlink/wallboard-kitchen/`.
 | `number.wallboard_kitchen_brightness_acr_eb321hqu_c_14200135e3e00` | The screen's own brightness, 0 to 100, set over DDC/CI. LNXlink names it after the monitor's model and serial number, so a replacement monitor brings a new entity. |
 | `text.wallboard_kitchen_browser_address` | The page the browser shows. Setting it closes Browse and any window opened from the last page, sends the dashboard browser to that page in its one tab, and brings it to the front, over TV too ([A page over TV](#a-page-over-tv)). Empty returns to the dashboard. Its state is the page asked for, or the dashboard's address when none was. |
 | `select.wallboard_kitchen_showing` | Showing: `Browser` or `TV`. TV starts Kodi and brings it to the front, full screen, with no bar; Browser quits Kodi. It is a mode, not a power state: the screen may be on or off in either. Its state follows the bar's TV button and Kodi's Exit too. |
-| `select.wallboard_kitchen_sound` | Sound: `Wallboard Speakers` or `Room Speaker`, where TV sound plays ([Sound](#sound)). A change takes effect the next time Showing becomes TV, never while Kodi plays. The Wallboard is on Wallboard Speakers until this is set, and again after a reboot; a session restart keeps it. |
+| `select.wallboard_kitchen_sound` | Sound: `Wallboard Speakers` or `Room Speaker`, where TV sound plays ([Sound](#sound)). A change takes effect the next time Showing becomes TV, never while Kodi plays. Its state follows the Drawer's Sound too. The Wallboard is on Wallboard Speakers until this is set, and again after a reboot; a session restart keeps it. |
 | `select.wallboard_kitchen_appearance` | Appearance: `Light` or `Dark`. The Bar, the dashboard and pages in Browse that have a dark style follow within a few seconds, with nothing restarted. The Wallboard is Dark until this is set, and again after it restarts; the fallback leaves it alone. Which to choose, and when, is Home Assistant's: the time-of-day rule lives with the dashboard. |
 | `switch.wallboard_kitchen_keyboard` | The on-screen keyboard shown or hidden. Its state follows the bar's Keyboard button too. Nothing shows it when a text field is tapped. |
 | `button.wallboard_kitchen_restart` | Restarts the Wallboard's session, as the Drawer's Restart does: Kodi quits, then the browser, the Bar and the agent start again, back on the dashboard, within about half a minute. For a browser or Kodi that has stopped answering. |
@@ -107,6 +107,7 @@ so it is never found open behind TV.
 
 | Control | Does |
 |---|---|
+| Sound | Shows where TV sound will play, Wallboard Speakers or Room Speaker, and one touch switches it, as Home Assistant's Sound does. Above it the Drawer says the change applies from the next time TV starts: nothing is heard when it is touched, and what plays now carries on where it is. The Drawer stays open to show the change. |
 | Restart | Restarts the Wallboard's session, as Home Assistant's Restart button does. The first touch only arms it: it lights and reads *Touch again*. A second touch within four seconds restarts; otherwise it disarms. |
 
 Reboot and power off are Home Assistant's alone. Kodi's power menu still

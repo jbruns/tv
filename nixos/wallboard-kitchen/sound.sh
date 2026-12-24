@@ -2,8 +2,9 @@
 # wallboard-sound room | wallboard | state | apply | release
 #
 # Sound: where TV sound plays, the Room Speaker or the Wallboard Speakers
-# (CONTEXT.md). It is kept in the session's runtime directory, so a reboot
-# puts it back to the Wallboard Speakers, and it takes effect only as Kodi
+# (CONTEXT.md). Home Assistant and the Drawer both set it, and the Bar
+# watches it. It is kept in the session's runtime directory, so a reboot puts
+# it back to the Wallboard Speakers, and it takes effect only as Kodi
 # starts: Kodi plays to PipeWire's default output and never follows a change
 # while it runs. Each Sound is a PipeWire sink the declaration names.
 #

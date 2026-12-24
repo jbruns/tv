@@ -8,8 +8,8 @@
 //
 // Where the Wallboard is comes from sway itself: the workspace in front, and
 // whether the dashboard browser shows a page Home Assistant asked for. The
-// keyboard, a slow TV and Appearance come from files the session's commands
-// keep in its runtime directory (the declaration's places).
+// keyboard, a slow TV, Appearance and Sound come from files the session's
+// commands keep in its runtime directory (the declaration's places).
 //
 // Styled after the dashboard's Flatwhite theme, in its Light or Dark as
 // Appearance says: a latte or espresso strip with frosted pills on it. The
@@ -64,6 +64,7 @@ ShellRoot {
                 property bool keyboardUp: false
                 property bool busy: false
                 property bool drawerOpen: false
+                property bool roomSpeaker: false
 
                 // Home or Browse, or neither while a page Home Assistant asked for shows.
                 readonly property Item place: front === "@BROWSE_WORKSPACE@" ? browse
@@ -102,6 +103,12 @@ ShellRoot {
                     watchChanges: true
                     onFileChanged: reload()
                     onLoaded: flatwhite.light = text().trim() === "Light"
+                }
+                FileView {
+                    path: bar.runtime + "/@SOUND@"
+                    watchChanges: true
+                    onFileChanged: reload()
+                    onLoaded: bar.roomSpeaker = text().trim() === "Room Speaker"
                 }
 
                 // Latte or espresso, with a crema glow at one end.
@@ -231,6 +238,24 @@ ShellRoot {
                         anchors.centerIn: parent
                         spacing: 12
 
+                        // Sound: nothing is heard as it changes, so the Drawer
+                        // says when it does. One touch switches it, and the
+                        // Drawer stays open to show the change land.
+                        Text {
+                            width: soundButton.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: "TV sound, from the next time TV starts"
+                            font.pixelSize: 15
+                            color: flatwhite.muted
+                        }
+                        BarButton {
+                            id: soundButton
+                            palette: flatwhite
+                            icon: bar.roomSpeaker ? 0xF071F : 0xF04C3
+                            label: bar.roomSpeaker ? "Room Speaker" : "Wallboard Speakers"
+                            command: ["@SOUND_COMMAND@", bar.roomSpeaker ? "wallboard" : "room"]
+                        }
                         BarButton {
                             id: restartButton
                             palette: flatwhite

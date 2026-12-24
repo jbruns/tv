@@ -33,8 +33,8 @@ let
     KEYBOARD_UP = "wallboard-keyboard-up";
     TV_BUSY = "wallboard-tv-busy";
     LIGHT_OR_DARK = "wallboard-light-or-dark";
-    # Sound, Room Speaker or Wallboard Speakers, and the PipeWire sink
-    # each one is.
+    # Sound, Room Speaker or Wallboard Speakers, which the Bar watches
+    # too, and the PipeWire sink each one is.
     SOUND = "wallboard-sound";
     ROOM_SPEAKER_SINK = "wallboard-room-speaker";
     WALLBOARD_SPEAKERS_SINK = "wallboard-speakers";
@@ -157,11 +157,12 @@ let
   # The Bar along the bottom: Home, Browse, Keyboard, TV, and More, which
   # opens the Drawer (bar.qml).
   bar = pkgs.replaceVars ./bar.qml {
-    inherit (places) DASHBOARD_WORKSPACE BROWSE_WORKSPACE PAGE_ADDRESS KEYBOARD_UP TV_BUSY LIGHT_OR_DARK;
+    inherit (places) DASHBOARD_WORKSPACE BROWSE_WORKSPACE PAGE_ADDRESS KEYBOARD_UP TV_BUSY LIGHT_OR_DARK SOUND;
     PAGE = "${page}/bin/wallboard-page";
     KEYBOARD = "${keyboard}/bin/wallboard-keyboard";
     SHOWING = "${showing}/bin/wallboard-showing";
     RESTART = "${restart}/bin/wallboard-restart";
+    SOUND_COMMAND = "${sound}/bin/wallboard-sound";
   };
 
   agent = pkgs.callPackage ./lnxlink.nix { };
@@ -378,7 +379,7 @@ in
     lib.recursiveUpdate
       (sessionUnit "The Wallboard's bar" "${pkgs.quickshell}/bin/quickshell --path ${bar}")
       # Its files exist before it watches them (places).
-      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/touch %t/${places.PAGE_ADDRESS} %t/${places.KEYBOARD_UP} %t/${places.TV_BUSY} %t/${places.LIGHT_OR_DARK}"; };
+      { serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/touch %t/${places.PAGE_ADDRESS} %t/${places.KEYBOARD_UP} %t/${places.TV_BUSY} %t/${places.LIGHT_OR_DARK} %t/${places.SOUND}"; };
   systemd.user.services.wallboard-keyboard =
     lib.recursiveUpdate
       (sessionUnit "The Wallboard's on-screen keyboard" "${pkgs.wvkbd}/bin/wvkbd-mobintl -L 380 --hidden")
