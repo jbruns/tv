@@ -132,9 +132,9 @@ addons:
     patched_files:
       lib/monitor.py: "ab3d01700339e2c3f6690c954ebae76c13b6246d87087b973bb18ed7e7b15dac"
   - id: skin.arctic.fuse.3
-    version: "3.6.0"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.6.0.zip
-    sha256: "cd069aa57109bed49739f7cce99656598960b886ecfdfc689f2809a2c0a993e9"
+    version: "3.8.8"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/skin.arctic.fuse.3/skin.arctic.fuse.3-3.8.8.zip
+    sha256: "fd4740d2243468c770fa337ec11cb9792c25949be828a65dcbb15a1c8339d4a3"
     role: chosen
     channel: jurialmunkey-omega
     notes: >-
@@ -425,9 +425,9 @@ addons:
     channel: jurialmunkey-omega
     notes: ~
   - id: resource.images.arctic.splash
-    version: "1.1.4"
-    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.splash/resource.images.arctic.splash-1.1.4.zip
-    sha256: "bcdea66e006b1247e0ba8d73147782e02d27725b016a490d845c29cd6431e12c"
+    version: "1.2.0"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.images.arctic.splash/resource.images.arctic.splash-1.2.0.zip
+    sha256: "9a5d3d9cbcebe7e2544da1d7ad61c60f62b8f8af5e7edc5bd088f473dfded3aa"
     role: dependency
     channel: jurialmunkey-repo
     notes: ~
@@ -440,3 +440,10 @@ addons:
     notes: >-
       The repository's index lists 1.0.4 but no longer holds the archive, so
       the URL names the last commit that does.
+  - id: resource.font.inter.unicode
+    version: "0.0.2"
+    url: https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/resource.font.inter.unicode/resource.font.inter.unicode-0.0.2.zip
+    sha256: "2396a81ad310446a13e1a49a9f85f53d95bd0bb3666fedb7f13ae65bc9e20bd8"
+    role: dependency
+    channel: jurialmunkey-repo
+    notes: ~
