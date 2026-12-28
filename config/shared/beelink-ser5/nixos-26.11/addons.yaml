@@ -287,9 +287,9 @@ addons:
     channel: kodi-omega
     notes: ~
   - id: script.module.certifi
-    version: "2023.5.7"
-    url: https://mirrors.kodi.tv/addons/omega/script.module.certifi/script.module.certifi-2023.5.7.zip
-    sha256: "c16d4cd2efe6e57dbb5e8d71a9beb3af213b1e3d717e8b0b24f0cbdc4c645070"
+    version: "2026.11.20"
+    url: https://mirrors.kodi.tv/addons/omega/script.module.certifi/script.module.certifi-2026.11.20.zip
+    sha256: "2cf3b84b5d9ba31c8e98d29231b9a3ebae9e9f9f6261a78fb99251b60eb1409e"
     role: dependency
     channel: kodi-omega
     notes: ~
